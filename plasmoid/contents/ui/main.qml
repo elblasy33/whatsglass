@@ -135,19 +135,19 @@ PlasmoidItem {
                     Item { Layout.fillWidth: true }
 
                     GlassButton {
-                        iconText: cfg.privacyBlur ? "🙈" : "👁"
+                        iconName: cfg.privacyBlur ? "view-hidden-symbolic" : "view-visible-symbolic"
                         active: cfg.privacyBlur
                         accentColor: "#f59e0b"
                         tooltip: root.t("Enable Privacy Blur")
                         onClicked: cfg.privacyBlur = !cfg.privacyBlur
                     }
                     GlassButton {
-                        iconText: "↻"
+                        iconName: "view-refresh-symbolic"
                         tooltip: root.t("Reload WhatsApp")
                         onClicked: root.reloadWeb()
                     }
                     GlassButton {
-                        iconText: "📌"
+                        iconName: "window-pin-symbolic"
                         tooltip: root.t("Dock back into widget")
                         onClicked: root.togglePopout()
                     }

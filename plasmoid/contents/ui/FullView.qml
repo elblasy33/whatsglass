@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 
 Item {
@@ -15,38 +16,49 @@ Item {
     Layout.minimumHeight: Kirigami.Units.gridUnit * 22
 
     readonly property var cfg: Plasmoid.configuration
-    readonly property color fg: Kirigami.Theme.textColor
     readonly property bool isCompactLayout: app.effectiveCompact
+    // When Plasma already draws a (blurred) frame — desktop default background or the
+    // panel popup — draw only the glass tint inside it, not a second border.
+    readonly property bool hostFramed: (Plasmoid.effectiveBackgroundHints
+                                        & (PlasmaCore.Types.StandardBackground | PlasmaCore.Types.TranslucentBackground)) !== 0
 
     property string toastText: ""
+    property bool toastShown: false
+
+    function toggleCompact() {
+        const next = !full.isCompactLayout
+        cfg.autoCompact = false
+        cfg.forceCompact = next
+    }
 
     function showToast(msg) {
         toastText = msg
+        toastShown = true
         toastTimer.restart()
     }
 
     Timer {
         id: toastTimer
         interval: 3200
-        onTriggered: full.toastText = ""
+        onTriggered: full.toastShown = false
     }
 
     // Outer frosted glass frame matching Aurora Waves
     Rectangle {
         anchors.fill: parent
-        radius: 18
+        radius: full.hostFramed ? Kirigami.Units.cornerRadius : 18
         clip: true
         color: cfg.glassEnabled
                ? Qt.rgba(0.07, 0.10, 0.20, Math.min(0.86, cfg.glassOpacity * 0.72))
                : "#111b21"
-        border.width: 1
-        border.color: Qt.rgba(fg.r, fg.g, fg.b, cfg.glassEnabled ? 0.18 : 0.10)
+        border.width: full.hostFramed ? 0 : 1
+        border.color: Qt.rgba(1, 1, 1, cfg.glassEnabled ? 0.18 : 0.10)
 
         Behavior on color { ColorAnimation { duration: 180 } }
 
         // Upper glass sheen reflection (Aurora Waves signature touch)
         Rectangle {
-            visible: cfg.glassEnabled
+            visible: cfg.glassEnabled && !full.hostFramed
             anchors {
                 left: parent.left
                 right: parent.right
@@ -68,41 +80,75 @@ Item {
 
             // =====================================================
             //  HEADER BAR
+            //  Primary actions always visible; secondary ones fold into
+            //  an overflow menu when the widget is narrow (phone-like).
             // =====================================================
             Item {
+                id: headerBar
                 visible: cfg.showHeader
                 Layout.fillWidth: true
-                Layout.preferredHeight: visible ? 40 : 0
+                Layout.preferredHeight: visible ? Kirigami.Units.gridUnit * 2 + 4 : 0
+
+                readonly property bool narrow: full.width < Kirigami.Units.gridUnit * 24
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 10
-                    spacing: 6
+                    anchors.leftMargin: Kirigami.Units.largeSpacing
+                    anchors.rightMargin: Kirigami.Units.smallSpacing + 4
+                    spacing: Kirigami.Units.smallSpacing + 2
                     layoutDirection: app.rtl ? Qt.RightToLeft : Qt.LeftToRight
 
-                    // Emerald glowing dot
+                    // Status dot: glows while there are unread messages
                     Rectangle {
-                        width: 10
-                        height: 10
+                        Layout.alignment: Qt.AlignVCenter
+                        implicitWidth: 10
+                        implicitHeight: 10
                         radius: 5
                         color: "#25d366"
                         border.width: 1.5
                         border.color: Qt.rgba(1, 1, 1, 0.65)
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: parent.width
+                            height: width
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 2
+                            border.color: "#25d366"
+                            opacity: 0
+                            visible: app.unreadCount > 0
+
+                            SequentialAnimation on opacity {
+                                running: app.unreadCount > 0 && full.visible
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 0.7; to: 0; duration: 1400; easing.type: Easing.OutQuad }
+                                PauseAnimation { duration: 600 }
+                            }
+                            SequentialAnimation on width {
+                                running: app.unreadCount > 0 && full.visible
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 10; to: 22; duration: 1400; easing.type: Easing.OutQuad }
+                                PauseAnimation { duration: 600 }
+                            }
+                        }
                     }
 
                     Text {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: app.t("WhatsGlass")
                         color: "#ffffff"
                         font.pixelSize: 13
                         font.bold: true
                         elide: Text.ElideRight
+                        horizontalAlignment: app.rtl ? Text.AlignRight : Text.AlignLeft
                     }
 
                     // Mode pill
                     Rectangle {
-                        visible: cfg.showModePill && full.width >= 360
-                        height: 18
+                        visible: cfg.showModePill && !headerBar.narrow
+                        implicitHeight: 18
                         radius: 9
                         implicitWidth: modeTxt.implicitWidth + 12
                         color: Qt.rgba(1, 1, 1, 0.09)
@@ -121,7 +167,7 @@ Item {
                     // Unread count badge
                     Rectangle {
                         visible: app.unreadCount > 0
-                        height: 18
+                        implicitHeight: 18
                         radius: 9
                         implicitWidth: Math.max(20, unreadLbl.implicitWidth + 10)
                         color: "#ff3b5c"
@@ -136,58 +182,89 @@ Item {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
-
-                    // Privacy Blur
                     GlassButton {
-                        iconText: cfg.privacyBlur ? "🙈" : "👁"
+                        iconName: cfg.privacyBlur ? "view-hidden-symbolic" : "view-visible-symbolic"
                         active: cfg.privacyBlur
                         accentColor: "#f59e0b"
                         tooltip: cfg.privacyBlur ? app.t("Privacy Blur ON (Click to reveal)") : app.t("Enable Privacy Blur")
                         onClicked: cfg.privacyBlur = !cfg.privacyBlur
                     }
 
-                    // Manual Compact / Two-Pane Toggle
                     GlassButton {
-                        iconText: full.isCompactLayout ? "⬌" : "◫"
+                        visible: !headerBar.narrow
+                        iconName: full.isCompactLayout ? "view-split-left-right" : "smartphone-symbolic"
                         active: full.isCompactLayout
                         accentColor: "#38bdf8"
                         tooltip: full.isCompactLayout ? app.t("Compact Mode ON") : app.t("Toggle Compact Single-Column Mode")
-                        onClicked: {
-                            cfg.autoCompact = false
-                            cfg.forceCompact = !full.isCompactLayout
-                        }
+                        onClicked: full.toggleCompact()
                     }
 
-                    // Frosted Glass Toggle
                     GlassButton {
-                        iconText: "✦"
+                        visible: !headerBar.narrow
+                        iconName: "kstars_stars-symbolic"
                         active: cfg.glassEnabled
                         accentColor: "#a78bfa"
                         tooltip: cfg.glassEnabled ? app.t("Frosted Glass ON (Click for Classic)") : app.t("Enable Frosted Glass")
                         onClicked: cfg.glassEnabled = !cfg.glassEnabled
                     }
 
-                    // Pop-out Floating Window Toggle
                     GlassButton {
-                        iconText: app.poppedOut ? "📌" : "⬆"
+                        iconName: app.poppedOut ? "window-pin-symbolic" : "window-new-symbolic"
                         active: app.poppedOut
                         tooltip: app.poppedOut ? app.t("Dock back into widget") : app.t("Pop out into floating window")
                         onClicked: app.togglePopout()
                     }
 
-                    // Reload
                     GlassButton {
-                        iconText: "↻"
+                        iconName: "view-refresh-symbolic"
                         tooltip: app.t("Reload WhatsApp")
                         onClicked: app.reloadWeb()
                     }
 
-                    // Open in external browser
                     GlassButton {
-                        iconText: "↗"
+                        visible: !headerBar.narrow
+                        iconName: "internet-web-browser-symbolic"
                         tooltip: app.t("Open in Browser")
                         onClicked: Qt.openUrlExternally("https://web.whatsapp.com")
+                    }
+
+                    GlassButton {
+                        id: moreBtn
+                        visible: headerBar.narrow
+                        iconName: "overflow-menu-symbolic"
+                        active: moreMenu.opened
+                        tooltip: app.t("More")
+                        onClicked: moreMenu.opened ? moreMenu.close() : moreMenu.popup(moreBtn, 0, moreBtn.height + 4)
+                    }
+                }
+
+                QQC2.Menu {
+                    id: moreMenu
+
+                    QQC2.MenuItem {
+                        text: app.t("Single-column mode")
+                        icon.name: "smartphone-symbolic"
+                        checkable: true
+                        checked: full.isCompactLayout
+                        onTriggered: full.toggleCompact()
+                    }
+                    QQC2.MenuItem {
+                        text: app.t("Frosted glass")
+                        icon.name: "kstars_stars-symbolic"
+                        checkable: true
+                        checked: cfg.glassEnabled
+                        onTriggered: cfg.glassEnabled = !cfg.glassEnabled
+                    }
+                    QQC2.MenuSeparator {}
+                    QQC2.MenuItem {
+                        text: app.t("Open in Browser")
+                        icon.name: "internet-web-browser-symbolic"
+                        onTriggered: Qt.openUrlExternally("https://web.whatsapp.com")
+                    }
+                    QQC2.MenuItem {
+                        text: app.t("Settings…")
+                        icon.name: "configure"
+                        onTriggered: Plasmoid.internalAction("configure").trigger()
                     }
                 }
 
@@ -330,21 +407,27 @@ Item {
                     }
                 }
 
-                // Download / status toast
+                // Download / status toast (fades and slides in)
                 Rectangle {
+                    id: toast
                     z: 20
-                    visible: full.toastText.length > 0
+                    readonly property bool shown: full.toastShown
+                    visible: opacity > 0
+                    opacity: shown ? 1 : 0
                     anchors {
                         horizontalCenter: parent.horizontalCenter
                         bottom: parent.bottom
-                        bottomMargin: 10
+                        bottomMargin: shown ? 12 : 0
                     }
-                    height: 30
-                    radius: 15
-                    width: Math.min(parent.width - 20, toastLbl.implicitWidth + 24)
-                    color: Qt.rgba(0.08, 0.12, 0.22, 0.92)
+                    height: 32
+                    radius: 16
+                    width: Math.min(parent.width - 24, toastLbl.implicitWidth + 28)
+                    color: Qt.rgba(0.08, 0.12, 0.22, 0.94)
                     border.width: 1
                     border.color: Qt.rgba(0.15, 0.83, 0.40, 0.65)
+
+                    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+                    Behavior on anchors.bottomMargin { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
 
                     Text {
                         id: toastLbl
@@ -352,8 +435,8 @@ Item {
                         text: full.toastText
                         color: "#ffffff"
                         font.pixelSize: 11
-                        elide: Text.ElideRight
-                        width: Math.min(implicitWidth, parent.width - 16)
+                        elide: Text.ElideMiddle
+                        width: Math.min(implicitWidth, parent.width - 20)
                     }
                 }
             }

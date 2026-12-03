@@ -48,58 +48,76 @@
         ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.36) !important; }
 
         /* =========================================================
-         *  QR CODE LOGIN PAGE (centered, crisp, scannable at any width)
+         *  QR CODE LOGIN PAGE
+         *  WhatsApp ships it with min-width 580px / 466px and centres it,
+         *  which clips both sides in a narrow widget. Its class names are
+         *  hashed, so the layout is fixed structurally and elements are
+         *  tagged by measurement (wg-squeeze / wg-card, see tagLoginPage).
          * ========================================================= */
         html.wg-login-page,
         html.wg-login-page body {
             overflow-y: auto !important;
             overflow-x: hidden !important;
         }
+        html.wg-login-page .app-wrapper-web > div,
+        html.wg-login-page .app-wrapper-web > div * {
+            min-width: 0 !important;
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        html.wg-login-page .app-wrapper-web > div {
+            width: 100% !important;
+            padding: 12px !important;
+        }
+        html.wg-login-page .app-wrapper-web > div .wg-squeeze {
+            padding-left: 16px !important;
+            padding-right: 16px !important;
+        }
         html.wg-login-page.wg-glass,
         html.wg-login-page.wg-glass body,
         html.wg-login-page.wg-glass #app,
-        html.wg-login-page.wg-glass .landing-wrapper {
+        html.wg-login-page.wg-glass .app-wrapper-web,
+        html.wg-login-page.wg-glass .app-wrapper-web > div {
             background: transparent !important;
             background-color: transparent !important;
-            color: #eef2ff !important;
         }
-        html.wg-login-page .landing-wrapper,
-        html.wg-login-page #app > div {
-            min-width: 0 !important;
-        }
-        html.wg-login-page .landing-wrapper::before {
-            display: none !important;
-        }
-        html.wg-login-page .landing-window {
-            width: 100% !important;
-            max-width: 100% !important;
-            min-width: 0 !important;
-            margin: 0 !important;
-            padding: 16px !important;
-            box-sizing: border-box !important;
+        html.wg-login-page.wg-glass .app-wrapper-web > div *:not([data-testid="link-device-qr-code"]):not([data-testid="link-device-qr-code"] *) {
+            background-color: transparent !important;
+            color: #e9edef !important;
+            border-color: rgba(255, 255, 255, 0.10) !important;
             box-shadow: none !important;
-            background: rgba(16, 22, 38, 0.55) !important;
-            border-radius: 14px !important;
         }
-        html.wg-login-page .landing-main > div {
-            display: flex !important;
-            flex-wrap: wrap !important;
-            flex-direction: column-reverse !important;
-            align-items: center !important;
-            justify-content: center !important;
-            gap: 18px !important;
-            width: 100% !important;
-            min-width: 0 !important;
+        html.wg-login-page.wg-glass .app-wrapper-web > div .wg-card.wg-card.wg-card {
+            background-color: rgba(16, 22, 38, 0.55) !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            border-radius: 18px !important;
         }
-        html.wg-login-page [data-ref],
-        html.wg-login-page canvas {
-            background-color: #ffffff !important;
+        html.wg-login-page.wg-glass .app-wrapper-web > div [data-testid$="_link"],
+        html.wg-login-page.wg-glass .app-wrapper-web > div [data-testid$="-link"],
+        html.wg-login-page.wg-glass .app-wrapper-web > div [data-testid="wa-logo"],
+        html.wg-login-page.wg-glass .app-wrapper-web > div [data-testid="wa-wordmark"] {
+            color: #25d366 !important;
+        }
+        /* The QR itself stays black-on-white so phones can scan it */
+        html.wg-login-page [data-testid="link-device-qr-code"] {
+            background: #ffffff !important;
             border-radius: 14px !important;
+            padding: 8px !important;
             box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38) !important;
-            max-width: 100% !important;
         }
-        html.wg-login-page [data-ref] {
-            padding: 14px !important;
+
+        /* Startup splash / loading screen: dark glass instead of a white flash */
+        html.wg-glass:not(.wg-logged-in),
+        html.wg-glass:not(.wg-logged-in) body,
+        html.wg-glass:not(.wg-logged-in) #app {
+            background: transparent !important;
+            --startup-background: rgba(12, 16, 28, var(--wg-bg-alpha, 0.58)) !important;
+            --startup-background-rgb: 12, 16, 28 !important;
+            --startup-icon: rgba(233, 237, 239, 0.35) !important;
+            --primary-title: #e9edef !important;
+            --secondary-lighter: rgba(233, 237, 239, 0.6) !important;
+            --progress-background: rgba(255, 255, 255, 0.14) !important;
+            --progress-primary: #25d366 !important;
         }
 
         /* =========================================================
@@ -487,6 +505,24 @@
         if (changed && state.compact) openCompactChat();
     }
 
+    /* Tag the login page by measurement: hashed class names change every release. */
+    function tagLoginPage() {
+        const wrapper = document.querySelector(".app-wrapper-web");
+        if (!wrapper) return;
+        wrapper.querySelectorAll(":scope > div *:not(.wg-squeeze)").forEach(function (el) {
+            if (el.closest("svg")) return;
+            const cs = window.getComputedStyle(el);
+            if (parseFloat(cs.paddingLeft) >= 24 || parseFloat(cs.paddingRight) >= 24) {
+                el.classList.add("wg-squeeze");
+            }
+        });
+        const qr = document.querySelector('[data-testid="link-device-qr-code"]');
+        const card = qr && qr.parentElement ? qr.parentElement.closest(".wg-squeeze") : null;
+        if (card && !card.classList.contains("wg-card") && card.parentElement !== wrapper) {
+            card.classList.add("wg-card");
+        }
+    }
+
     function detectLoginState() {
         const hasChats = !!document.getElementById("pane-side") || !!document.getElementById("side");
         state.loggedIn = hasChats;
@@ -503,7 +539,7 @@
     let scrolledQrOnce = false;
     function centerQrIfPresent() {
         if (state.loggedIn || scrolledQrOnce) return;
-        const qr = document.querySelector("[data-ref] canvas, canvas[aria-label]");
+        const qr = document.querySelector('[data-testid="link-device-qr-code"], [data-ref] canvas, canvas[aria-label]');
         if (qr) {
             scrolledQrOnce = true;
             try {
@@ -522,6 +558,7 @@
 
         if (!state.loggedIn) {
             clearPaneTags();
+            tagLoginPage();
             return;
         }
         tagWhatsAppPanes();

@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtWebEngine
 import org.kde.plasma.plasmoid
+import org.kde.kirigami as Kirigami
 import "../code/inject.js" as Inject
 
 Item {
@@ -15,6 +16,8 @@ Item {
 
     readonly property var cfg: Plasmoid.configuration
     property bool pageLoaded: false
+    property bool loadFailed: false
+    property string loadErrorText: ""
     property var whatsProfile: null
 
     function applyWebStyle() {
@@ -31,7 +34,12 @@ Item {
 
     function reloadPage() {
         pageLoaded = false
-        webView.reloadAndBypassCache()
+        loadFailed = false
+        if (webView.url.toString().indexOf("web.whatsapp.com") === -1) {
+            webView.url = "https://web.whatsapp.com"
+        } else {
+            webView.reloadAndBypassCache()
+        }
     }
 
     onCompactEffectiveChanged: applyWebStyle()
@@ -49,16 +57,22 @@ Item {
         }
     }
 
-    WebEngineProfilePrototype {
-        id: profileProto
-        storageName: "WhatsGlassPlasmoid"
-        httpCacheType: WebEngineProfile.DiskHttpCache
-        persistentCookiesPolicy: WebEngineProfile.ForcePersistentCookies
-        persistentPermissionsPolicy: WebEngineProfile.PersistentPermissionsPolicy.StoreOnDisk
+    // Created with plain initial values: storageName is write-once, and a binding
+    // to the configuration would re-evaluate (and warn) while Plasma loads it.
+    Component {
+        id: profileProtoComponent
+        WebEngineProfilePrototype {
+            httpCacheType: WebEngineProfile.DiskHttpCache
+            persistentCookiesPolicy: WebEngineProfile.ForcePersistentCookies
+            persistentPermissionsPolicy: WebEngineProfile.PersistentPermissionsPolicy.StoreOnDisk
+        }
     }
 
     Component.onCompleted: {
-        const prof = profileProto.instance()
+        // Changing the profile name takes effect after Plasma restarts.
+        const storage = cfg.profileName && cfg.profileName.length > 0 ? cfg.profileName : "WhatsGlassPlasmoid"
+        const proto = profileProtoComponent.createObject(container, { storageName: storage })
+        const prof = proto.instance()
         prof.httpUserAgent = cfg.userAgent && cfg.userAgent.length > 0
             ? cfg.userAgent
             : "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
@@ -105,9 +119,16 @@ Item {
 
         onLoadingChanged: (loadRequest) => {
             if (loadRequest.status === WebEngineView.LoadSucceededStatus) {
+                container.loadFailed = false
                 container.pageLoaded = true
                 container.applyWebStyle()
                 reapplyTimer.restart()
+            } else if (loadRequest.status === WebEngineView.LoadFailedStatus
+                       && loadRequest.errorDomain !== WebEngineView.NoErrorDomain
+                       && loadRequest.errorCode !== -3 /* ERR_ABORTED: user navigation */) {
+                container.loadFailed = true
+                container.loadErrorText = loadRequest.errorString
+                retryTimer.restart()
             }
         }
 
@@ -131,20 +152,39 @@ Item {
         onTriggered: container.applyWebStyle()
     }
 
+    // Retry automatically while offline / after a failed load
+    Timer {
+        id: retryTimer
+        interval: 15000
+        repeat: true
+        running: container.loadFailed
+        onTriggered: container.reloadPage()
+    }
+
     // Loading overlay
     Rectangle {
         anchors.fill: parent
         radius: 12
-        color: Qt.rgba(0.06, 0.09, 0.17, 0.72)
-        visible: webView.loading && webView.loadProgress < 85
+        color: Qt.rgba(0.06, 0.09, 0.17, 0.78)
+        visible: opacity > 0
+        opacity: webView.loading && webView.loadProgress < 85 && !container.loadFailed ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration } }
 
         ColumnLayout {
             anchors.centerIn: parent
-            spacing: 10
+            width: Math.min(parent.width - 48, 220)
+            spacing: Kirigami.Units.largeSpacing
 
-            QQC2.BusyIndicator {
+            Image {
                 Layout.alignment: Qt.AlignHCenter
-                running: parent.parent.visible
+                source: Qt.resolvedUrl("../images/whatsglass.svg")
+                sourceSize: Qt.size(56, 56)
+                SequentialAnimation on scale {
+                    running: parent.parent.visible
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1.0; to: 1.08; duration: 700; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 1.08; to: 1.0; duration: 700; easing.type: Easing.InOutSine }
+                }
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter
@@ -153,12 +193,75 @@ Item {
                 font.pixelSize: 13
                 font.weight: Font.Medium
             }
-            Text {
+            // Slim progress track
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 4
+                radius: 2
+                color: Qt.rgba(1, 1, 1, 0.12)
+                Rectangle {
+                    width: parent.width * Math.max(0.05, webView.loadProgress / 100)
+                    height: parent.height
+                    radius: 2
+                    color: "#25d366"
+                    Behavior on width { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                }
+            }
+        }
+    }
+
+    // Connection error card
+    Rectangle {
+        anchors.fill: parent
+        radius: 12
+        color: Qt.rgba(0.06, 0.09, 0.17, 0.92)
+        visible: container.loadFailed
+
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 40, 300)
+            spacing: Kirigami.Units.largeSpacing
+
+            Kirigami.Icon {
                 Layout.alignment: Qt.AlignHCenter
-                text: webView.loadProgress + "%"
-                color: "#25d366"
-                font.pixelSize: 11
+                implicitWidth: Kirigami.Units.iconSizes.large
+                implicitHeight: implicitWidth
+                source: "network-disconnect-symbolic"
+                isMask: true
+                color: "#fbbf24"
+            }
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: app.t("Can't reach WhatsApp")
+                color: "#ffffff"
+                font.pixelSize: 14
                 font.bold: true
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: app.t("Check your internet connection. Retrying automatically…")
+                color: Qt.rgba(1, 1, 1, 0.72)
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                visible: container.loadErrorText.length > 0
+                text: container.loadErrorText
+                color: Qt.rgba(1, 1, 1, 0.42)
+                font.pixelSize: 10
+                font.family: "monospace"
+                elide: Text.ElideRight
+            }
+            QQC2.Button {
+                Layout.alignment: Qt.AlignHCenter
+                text: app.t("Retry now")
+                icon.name: "view-refresh"
+                onClicked: container.reloadPage()
             }
         }
     }

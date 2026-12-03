@@ -30,7 +30,14 @@ var AR = {
     "QtWebEngine module not found": "مكتبة QtWebEngine غير مثبّتة",
     "Install Qt6 WebEngine to run WhatsGlass inside KDE Plasma:": "ثبّت حزمة Qt6 WebEngine لتشغيل واتس جلاس داخل بلازما:",
     "Saved to Downloads:": "تم الحفظ في التنزيلات:",
-    "Downloading:": "جاري التحميل:"
+    "Downloading:": "جاري التحميل:",
+    "More": "المزيد",
+    "Single-column mode": "وضع العمود الواحد",
+    "Frosted glass": "المظهر الزجاجي",
+    "Settings…": "الإعدادات…",
+    "Can't reach WhatsApp": "تعذّر الوصول إلى واتساب",
+    "Check your internet connection. Retrying automatically…": "تحقق من اتصال الإنترنت. جارٍ إعادة المحاولة تلقائيًا…",
+    "Retry now": "إعادة المحاولة الآن"
 }
 
 function tr(lang, key) {
