@@ -21,9 +21,8 @@ PlasmoidItem {
     readonly property bool webEngineMissing: webLoader.status === Loader.Error
 
     // Compare in CSS pixels: WhatsApp lays out at width / zoom, not at the item width.
-    readonly property bool effectiveCompact: cfg.autoCompact
-                                             ? (activeWidth / Math.max(0.1, cfg.zoomFactor) < cfg.compactThreshold)
-                                             : cfg.forceCompact
+    readonly property bool autoCompactWouldBe: activeWidth / Math.max(0.1, cfg.zoomFactor) < cfg.compactThreshold
+    readonly property bool effectiveCompact: cfg.autoCompact ? autoCompactWouldBe : cfg.forceCompact
 
     // Plasma widget integration (Desktop + Panel + Edit Mode)
     Plasmoid.icon: Qt.resolvedUrl("../images/whatsglass.svg")

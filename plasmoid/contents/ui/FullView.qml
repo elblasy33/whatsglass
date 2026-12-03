@@ -25,10 +25,18 @@ Item {
     property string toastText: ""
     property bool toastShown: false
 
+    // Manual override that falls back to automatic: choosing the layout that
+    // automatic mode would pick anyway re-enables automatic switching, so a
+    // single click can never leave the widget stuck in one layout.
     function toggleCompact() {
         const next = !full.isCompactLayout
-        cfg.autoCompact = false
         cfg.forceCompact = next
+        cfg.autoCompact = (next === app.autoCompactWouldBe)
+    }
+
+    function resetCompactToAuto() {
+        cfg.forceCompact = false
+        cfg.autoCompact = true
     }
 
     function showToast(msg) {
@@ -195,8 +203,23 @@ Item {
                         iconName: full.isCompactLayout ? "view-split-left-right" : "smartphone-symbolic"
                         active: full.isCompactLayout
                         accentColor: "#38bdf8"
-                        tooltip: full.isCompactLayout ? app.t("Compact Mode ON") : app.t("Toggle Compact Single-Column Mode")
+                        tooltip: (full.isCompactLayout ? app.t("Compact Mode ON") : app.t("Toggle Compact Single-Column Mode"))
+                                 + (cfg.autoCompact ? "" : " · " + app.t("Manual (right-click for automatic)"))
                         onClicked: full.toggleCompact()
+
+                        // Right-click returns to automatic switching
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: full.resetCompactToAuto()
+                        }
+
+                        // Small dot when the layout is pinned manually
+                        Rectangle {
+                            visible: !cfg.autoCompact
+                            width: 6; height: 6; radius: 3
+                            color: "#fbbf24"
+                            anchors { top: parent.top; right: parent.right; margins: 1 }
+                        }
                     }
 
                     GlassButton {
@@ -247,6 +270,13 @@ Item {
                         checkable: true
                         checked: full.isCompactLayout
                         onTriggered: full.toggleCompact()
+                    }
+                    QQC2.MenuItem {
+                        text: app.t("Automatic layout by width")
+                        icon.name: "view-refresh-symbolic"
+                        checkable: true
+                        checked: cfg.autoCompact
+                        onTriggered: cfg.autoCompact ? (cfg.autoCompact = false, cfg.forceCompact = full.isCompactLayout) : full.resetCompactToAuto()
                     }
                     QQC2.MenuItem {
                         text: app.t("Frosted glass")
