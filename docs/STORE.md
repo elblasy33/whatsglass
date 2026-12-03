@@ -1,5 +1,7 @@
 # KDE Store listing — WhatsGlass
 
+Live page: https://store.kde.org/p/2383422/
+
 Ready-to-paste material for **store.kde.org** (Plasma 6). Upload the file built by `./package.sh` (`dist/whatsglass-<version>.plasmoid`).
 
 ## Placement
