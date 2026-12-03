@@ -10,7 +10,7 @@ Ready-to-paste material for **store.kde.org** (Plasma 6). Upload the file built 
 | Category | **Plasma 6 Extensions → Plasma 6 Applets** (widgets) |
 | Name | WhatsGlass |
 | License | GPL-3.0-or-later |
-| Version | from `plasmoid/metadata.json` (currently 1.1.0) |
+| Version | from `plasmoid/metadata.json` (currently 1.1.1) |
 | Homepage / source | https://github.com/elblasy33/whatsglass |
 | `metadata.json` Category | `Online Services` (shown in *Add Widgets*) |
 
@@ -53,6 +53,13 @@ WhatsGlass brings the official WhatsApp Web into a polished Plasma 6 widget that
 Requires Qt6 WebEngine (`qml6-module-qtwebengine` on Debian/Ubuntu, `qt6-webengine` on Arch, `qt6-qtwebengine` on Fedora). The widget shows these instructions itself if it is missing.
 
 *Not affiliated with WhatsApp or Meta. WhatsApp is a trademark of WhatsApp LLC.*
+
+## Changelog — 1.1.1
+- Glass now stays translucent when the panel popup opens over other apps (Plasma's Adaptive panel opacity used to make it opaque while a window was maximized)
+- No more doubled tint/frame inside the panel popup
+- Loading screen no longer shows two overlapping splash screens
+
+**Upgrade:** Get New Widgets → Updates, then log out/in (or `systemctl --user restart plasma-plasmashell`). Keep KWin's Blur effect enabled for the frosted look.
 
 ## Changelog — 1.1.0
 - Glass theme rebuilt for WhatsApp's new design system + adjustable content transparency
