@@ -39,7 +39,14 @@ Item {
         cfg.autoCompact = true
     }
 
+    // Never leave the popup floating when the widget itself is hidden
+    onVisibleChanged: if (!visible) transparencyPopup.close()
+
     function openTransparency(anchorItem) {
+        if (transparencyPopup.opened) {
+            transparencyPopup.close()
+            return
+        }
         const p = anchorItem.mapToItem(full, 0, anchorItem.height + 6)
         transparencyPopup.x = Math.max(8, Math.min(full.width - transparencyPopup.width - 8,
                                                    p.x + anchorItem.width / 2 - transparencyPopup.width / 2))
@@ -54,7 +61,26 @@ Item {
         padding: Kirigami.Units.largeSpacing
         modal: false
         focus: true
-        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside | QQC2.Popup.CloseOnReleaseOutside
+
+        // Clicks on the web page go to Chromium and never reach the popup's
+        // "press outside" handling, so it also closes by itself once the user
+        // has let go of the slider and moved away.
+        onOpened: popupAutoClose.restart()
+        onClosed: popupAutoClose.stop()
+
+        Timer {
+            id: popupAutoClose
+            interval: 1500
+            onTriggered: {
+                if (transparencySlider.pressed || popupHover.hovered) {
+                    restart()
+                } else {
+                    transparencyPopup.close()
+                }
+            }
+        }
+
 
         background: Rectangle {
             radius: 14
@@ -67,6 +93,11 @@ Item {
             spacing: Kirigami.Units.smallSpacing
             LayoutMirroring.enabled: app.rtl
             LayoutMirroring.childrenInherit: true
+
+            HoverHandler {
+                id: popupHover
+                onHoveredChanged: if (!hovered) popupAutoClose.restart()
+            }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -94,6 +125,7 @@ Item {
                 stepSize: 1
                 value: cfg.contentTransparency
                 onMoved: cfg.contentTransparency = Math.round(value)
+                onPressedChanged: if (!pressed) popupAutoClose.restart()
             }
 
             RowLayout {
