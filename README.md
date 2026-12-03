@@ -2,6 +2,8 @@
 
 A sleek frosted-glass **KDE Plasma 6 Plasmoid** for WhatsApp Web — designed to sit cleanly on your desktop or live in your panel/dock with an unread badge, smart single-column compact mode, one-click privacy blur, and pop-out floating window support.
 
+<p align="center"><img src="docs/screenshots/hero.png" alt="WhatsGlass in the panel (left) and on the desktop in single-column mode (right)" width="800"></p>
+
 > **واتس جلاس** — ويدجت واتساب زجاجي أصلي لسطح المكتب واللوحة في **KDE Plasma 6**، يتيح جميع إمكانيات واتساب ويب مع وضع العمود الواحد، وتغبيش الخصوصية، ونافذة عائمة بضغطة واحدة.
 
 ## Features
@@ -18,6 +20,13 @@ A sleek frosted-glass **KDE Plasma 6 Plasmoid** for WhatsApp Web — designed to
 
 ## Development
 `qml/whatsapp_inject.js` is the single source of the WhatsApp Web enhancement script. The plasmoid embeds a generated copy (`plasmoid/contents/code/inject.js`); `package.sh` regenerates it, or run `tools/gen_plasmoid_inject.py` (`--check` to verify it is in sync).
+
+## Screenshots
+| Panel popup — frosted glass, two panes | Desktop — single-column (mobile-like) |
+|---|---|
+| <img src="docs/screenshots/panel-glass.png" width="380"> | <img src="docs/screenshots/desktop-compact.png" width="380"> |
+
+*Chats are blurred with the built-in Privacy Blur.*
 
 ## Requirements
 Requires Qt6 WebEngine QML module:
