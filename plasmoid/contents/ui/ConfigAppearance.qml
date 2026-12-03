@@ -5,6 +5,30 @@ import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 
 KCM.SimpleKCM {
+    // Plasma passes every config key to every page; declare the ones this page does not edit.
+    property var cfg_glassEnabledDefault
+    property var cfg_glassOpacityDefault
+    property var cfg_zoomFactorDefault
+    property var cfg_showHeaderDefault
+    property var cfg_showModePillDefault
+    property var cfg_compactShowBadgeDefault
+    property var cfg_language
+    property var cfg_languageDefault
+    property var cfg_autoCompact
+    property var cfg_autoCompactDefault
+    property var cfg_compactThreshold
+    property var cfg_compactThresholdDefault
+    property var cfg_forceCompact
+    property var cfg_forceCompactDefault
+    property var cfg_privacyBlur
+    property var cfg_privacyBlurDefault
+    property var cfg_muteNotifications
+    property var cfg_muteNotificationsDefault
+    property var cfg_profileName
+    property var cfg_profileNameDefault
+    property var cfg_userAgent
+    property var cfg_userAgentDefault
+
     property alias cfg_glassEnabled: glassCheck.checked
     property alias cfg_glassOpacity: opacitySlider.value
     property alias cfg_zoomFactor: zoomSlider.value

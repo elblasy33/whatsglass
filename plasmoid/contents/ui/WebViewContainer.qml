@@ -141,11 +141,7 @@ Item {
         function onGlassOpacityChanged() { container.applyWebStyle() }
         function onPrivacyBlurChanged() { container.applyWebStyle() }
         function onLanguageChanged() { container.applyWebStyle() }
-        function onUserAgentChanged() {
-            if (container.whatsProfile && cfg.userAgent.length > 0) {
-                container.whatsProfile.httpUserAgent = cfg.userAgent
-            }
-        }
+        function onUserAgentChanged() { container.applyUserAgent() }
     }
 
     // Created with plain initial values: storageName is write-once, and a binding
@@ -159,15 +155,44 @@ Item {
         }
     }
 
+    readonly property string defaultUserAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+
+    function applyUserAgent() {
+        if (!container.whatsProfile) return
+        const ua = cfg.userAgent && cfg.userAgent.length > 0 ? cfg.userAgent : defaultUserAgent
+        if (container.whatsProfile.httpUserAgent !== ua) {
+            container.whatsProfile.httpUserAgent = ua
+        }
+    }
+
+    // Self-heal: if a page was ever loaded before the Chrome user agent applied
+    // (seen when the widget is first added), WhatsApp answers with its
+    // "works with Google Chrome 100+" page. Re-apply the UA and reload.
+    property int unsupportedRetries: 0
+    Timer {
+        id: unsupportedCheck
+        interval: 2500
+        onTriggered: webView.runJavaScript(
+            "!document.getElementById('side') && !document.querySelector('[data-testid=\"link-device-qr-code\"]')"
+            + " && !!document.querySelector('a[href*=\"google.com/chrome\"], a[href*=\"chrome\"]')",
+            function(unsupported) {
+                if (unsupported && container.unsupportedRetries < 2) {
+                    container.unsupportedRetries++
+                    container.applyUserAgent()
+                    container.reloadPage()
+                } else if (!unsupported) {
+                    container.unsupportedRetries = 0
+                }
+            })
+    }
+
     Component.onCompleted: {
         // Changing the profile name takes effect after Plasma restarts.
         const storage = cfg.profileName && cfg.profileName.length > 0 ? cfg.profileName : "WhatsGlassPlasmoid"
         const proto = profileProtoComponent.createObject(container, { storageName: storage })
         const prof = proto.instance()
-        prof.httpUserAgent = cfg.userAgent && cfg.userAgent.length > 0
-            ? cfg.userAgent
-            : "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
         container.whatsProfile = prof
+        container.applyUserAgent()
         webView.profile = prof
         webView.url = "https://web.whatsapp.com"
     }
@@ -215,6 +240,7 @@ Item {
                 container.pageLoaded = true
                 container.applyWebStyle()
                 reapplyTimer.restart()
+                unsupportedCheck.restart()
             } else if (loadRequest.status === WebEngineView.LoadFailedStatus
                        && loadRequest.errorDomain !== WebEngineView.NoErrorDomain
                        && loadRequest.errorCode !== -3 /* ERR_ABORTED: user navigation */) {
