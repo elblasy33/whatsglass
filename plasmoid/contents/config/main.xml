@@ -11,6 +11,12 @@
         <entry name="glassOpacity" type="Double">
             <default>0.68</default>
         </entry>
+        <!-- How see-through WhatsApp's own panels and bubbles are (glass mode), in % -->
+        <entry name="contentTransparency" type="Int">
+            <default>32</default>
+            <min>0</min>
+            <max>95</max>
+        </entry>
         <entry name="zoomFactor" type="Double">
             <default>1.0</default>
         </entry>

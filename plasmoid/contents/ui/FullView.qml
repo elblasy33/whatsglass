@@ -39,6 +39,87 @@ Item {
         cfg.autoCompact = true
     }
 
+    function openTransparency(anchorItem) {
+        const p = anchorItem.mapToItem(full, 0, anchorItem.height + 6)
+        transparencyPopup.x = Math.max(8, Math.min(full.width - transparencyPopup.width - 8,
+                                                   p.x + anchorItem.width / 2 - transparencyPopup.width / 2))
+        transparencyPopup.y = p.y
+        transparencyPopup.open()
+    }
+
+    // Quick, live content-transparency control
+    QQC2.Popup {
+        id: transparencyPopup
+        width: Math.min(full.width - 16, Kirigami.Units.gridUnit * 15)
+        padding: Kirigami.Units.largeSpacing
+        modal: false
+        focus: true
+        closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            radius: 14
+            color: Qt.rgba(0.08, 0.11, 0.20, 0.96)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.16)
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+            LayoutMirroring.enabled: app.rtl
+            LayoutMirroring.childrenInherit: true
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: app.t("Content transparency")
+                    color: "#ffffff"
+                    font.pixelSize: 12
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: Math.round(transparencySlider.value) + "%"
+                    color: "#38bdf8"
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+            }
+
+            QQC2.Slider {
+                id: transparencySlider
+                Layout.fillWidth: true
+                from: 0
+                to: 95
+                stepSize: 1
+                value: cfg.contentTransparency
+                onMoved: cfg.contentTransparency = Math.round(value)
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: app.t("Solid")
+                    color: Qt.rgba(1, 1, 1, 0.55)
+                    font.pixelSize: 10
+                }
+                Item { Layout.fillWidth: true }
+                QQC2.ToolButton {
+                    text: app.t("Reset")
+                    font.pixelSize: 10
+                    visible: cfg.contentTransparency !== 32
+                    onClicked: cfg.contentTransparency = 32
+                }
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: app.t("See-through")
+                    color: Qt.rgba(1, 1, 1, 0.55)
+                    font.pixelSize: 10
+                }
+            }
+        }
+    }
+
     function showToast(msg) {
         toastText = msg
         toastShown = true
@@ -232,6 +313,18 @@ Item {
                     }
 
                     GlassButton {
+                        id: transparencyBtn
+                        visible: !headerBar.narrow
+                        enabled: cfg.glassEnabled
+                        opacity: enabled ? 1 : 0.4
+                        iconName: "edit-opacity"
+                        active: transparencyPopup.opened
+                        accentColor: "#38bdf8"
+                        tooltip: app.t("Content transparency") + ": " + cfg.contentTransparency + "%"
+                        onClicked: full.openTransparency(transparencyBtn)
+                    }
+
+                    GlassButton {
                         iconName: app.poppedOut ? "window-pin-symbolic" : "window-new-symbolic"
                         active: app.poppedOut
                         tooltip: app.poppedOut ? app.t("Dock back into widget") : app.t("Pop out into floating window")
@@ -284,6 +377,12 @@ Item {
                         checkable: true
                         checked: cfg.glassEnabled
                         onTriggered: cfg.glassEnabled = !cfg.glassEnabled
+                    }
+                    QQC2.MenuItem {
+                        text: app.t("Content transparency") + "…  " + cfg.contentTransparency + "%"
+                        icon.name: "edit-opacity"
+                        enabled: cfg.glassEnabled
+                        onTriggered: full.openTransparency(moreBtn)
                     }
                     QQC2.MenuSeparator {}
                     QQC2.MenuItem {

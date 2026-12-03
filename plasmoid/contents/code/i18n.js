@@ -43,6 +43,10 @@ var AR = {
     "Write a reply…": "اكتب ردًا…",
     "Send": "إرسال",
     "Automatic layout by width": "تبديل تلقائي حسب العرض",
+    "Content transparency": "شفافية المحتوى",
+    "Solid": "معتم",
+    "See-through": "شفاف",
+    "Reset": "افتراضي",
     "Manual (right-click for automatic)": "يدوي (كليك يمين للرجوع للتلقائي)",
     "Reply sent to": "تم إرسال الرد إلى",
     "Couldn't send the reply — opened the chat instead": "تعذّر إرسال الرد — تم فتح المحادثة بدلًا من ذلك"

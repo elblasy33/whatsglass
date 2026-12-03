@@ -6,6 +6,7 @@ import org.kde.kcmutils as KCM
 
 KCM.SimpleKCM {
     // Plasma passes every config key to every page; declare the ones this page does not edit.
+    property var cfg_contentTransparencyDefault
     property var cfg_glassEnabledDefault
     property var cfg_glassOpacityDefault
     property var cfg_zoomFactorDefault
@@ -32,6 +33,7 @@ KCM.SimpleKCM {
     property alias cfg_glassEnabled: glassCheck.checked
     property alias cfg_glassOpacity: opacitySlider.value
     property alias cfg_zoomFactor: zoomSlider.value
+    property alias cfg_contentTransparency: contentSlider.value
     property alias cfg_showHeader: headerCheck.checked
     property alias cfg_showModePill: modePillCheck.checked
     property alias cfg_compactShowBadge: badgeCheck.checked
@@ -55,6 +57,22 @@ KCM.SimpleKCM {
             }
             QQC2.Label {
                 text: Math.round(opacitySlider.value * 100) + "%"
+                Layout.minimumWidth: 42
+            }
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: "شفافية المحتوى / Content Transparency:"
+            enabled: glassCheck.checked
+            QQC2.Slider {
+                id: contentSlider
+                from: 0
+                to: 95
+                stepSize: 1
+                Layout.preferredWidth: 180
+            }
+            QQC2.Label {
+                text: Math.round(contentSlider.value) + "%"
                 Layout.minimumWidth: 42
             }
         }

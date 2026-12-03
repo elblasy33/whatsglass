@@ -25,7 +25,7 @@ Item {
         if (!pageLoaded) return
         const script = Inject.buildScript({
             glass: cfg.glassEnabled,
-            opacity: cfg.glassOpacity,
+            opacity: 1 - Math.max(0, Math.min(95, cfg.contentTransparency)) / 100,
             privacy: cfg.privacyBlur,
             compact: container.compactEffective,
             lang: app ? app.lang : "en"
@@ -138,7 +138,7 @@ Item {
     Connections {
         target: cfg
         function onGlassEnabledChanged() { container.applyWebStyle() }
-        function onGlassOpacityChanged() { container.applyWebStyle() }
+        function onContentTransparencyChanged() { container.applyWebStyle() }
         function onPrivacyBlurChanged() { container.applyWebStyle() }
         function onLanguageChanged() { container.applyWebStyle() }
         function onUserAgentChanged() { container.applyUserAgent() }

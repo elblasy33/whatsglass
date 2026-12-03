@@ -6,6 +6,8 @@ import org.kde.kcmutils as KCM
 
 KCM.SimpleKCM {
     // Plasma passes every config key to every page; declare the ones this page does not edit.
+    property var cfg_contentTransparency
+    property var cfg_contentTransparencyDefault
     property var cfg_glassEnabled
     property var cfg_glassEnabledDefault
     property var cfg_glassOpacity

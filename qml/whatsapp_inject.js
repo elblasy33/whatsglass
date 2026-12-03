@@ -5,7 +5,7 @@
  * the Plasma widget (embedded by tools/gen_plasmoid_inject.py). It is injected
  * on every load and re-applied with window.__whatsGlass.apply(cfg).
  *
- * cfg = { glass: bool, opacity: number, privacy: bool, compact: bool, lang: "ar" | "en" }
+ * cfg = { glass: bool, opacity: number (content alpha 0..1), privacy: bool, compact: bool, lang: "ar" | "en" }
  *
  * Design rules:
  *  - Never depend on WhatsApp's hashed class names; anchor on stable ids
@@ -153,11 +153,12 @@
             --border-list: rgba(255, 255, 255, 0.08) !important;
             --border-panel: rgba(255, 255, 255, 0.10) !important;
             --border-strong: rgba(255, 255, 255, 0.14) !important;
-            --incoming-background: rgba(28, 36, 56, 0.82) !important;
-            --incoming-background-deeper: rgba(22, 29, 46, 0.88) !important;
-            --outgoing-background: rgba(16, 98, 72, 0.84) !important;
-            --outgoing-background-deeper: rgba(13, 82, 60, 0.88) !important;
-            --system-message-background: rgba(20, 27, 45, 0.78) !important;
+            /* Bubbles follow the content transparency too, but stay more opaque than panels for readability */
+            --incoming-background: rgba(28, 36, 56, calc(var(--wg-bubble-alpha, 0.84) - 0.02)) !important;
+            --incoming-background-deeper: rgba(22, 29, 46, calc(var(--wg-bubble-alpha, 0.84) + 0.04)) !important;
+            --outgoing-background: rgba(16, 98, 72, var(--wg-bubble-alpha, 0.84)) !important;
+            --outgoing-background-deeper: rgba(13, 82, 60, calc(var(--wg-bubble-alpha, 0.84) + 0.04)) !important;
+            --system-message-background: rgba(20, 27, 45, calc(var(--wg-bubble-alpha, 0.84) - 0.06)) !important;
             --dropdown-background: rgba(20, 26, 44, 0.96) !important;
             --modal-backdrop: rgba(8, 12, 22, 0.65) !important;
             --modal-background: rgba(20, 26, 44, 0.96) !important;
@@ -668,7 +669,14 @@
         root.classList.toggle("wg-glass", !!state.glass);
         root.classList.toggle("wg-privacy", !!state.privacy);
         root.classList.toggle("wg-compact", !!state.compact);
-        root.style.setProperty("--wg-bg-alpha", String(state.opacity));
+        // Panel colours are alpha * k (k = 0.45..0.75). Above the 0.68 default the
+        // curve is stretched so 0% transparency really reaches (near) solid panels,
+        // while the default look stays exactly the same.
+        const o = Math.max(0, Math.min(1, state.opacity));
+        const bgAlpha = o <= 0.68 ? o : 0.68 + (o - 0.68) * (1.5 - 0.68) / (1 - 0.68);
+        root.style.setProperty("--wg-bg-alpha", String(bgAlpha));
+        // Bubbles: 0.5 at fully transparent content, ~1 at opaque (0.84 at the 0.68 default).
+        root.style.setProperty("--wg-bubble-alpha", String(Math.min(0.98, 0.5 + o * 0.5)));
         if (!state.compact) {
             state.chatOpen = false;
             root.classList.remove("wg-chat-open");
