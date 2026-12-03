@@ -2,6 +2,13 @@
 
 A sleek frosted-glass **KDE Plasma 6 Plasmoid** for WhatsApp Web — designed to sit cleanly on your desktop or live in your panel/dock with an unread badge, smart single-column compact mode, one-click privacy blur, and pop-out floating window support.
 
+<p align="center">
+  <a href="https://store.kde.org/p/2383422/"><img alt="KDE Store" src="https://img.shields.io/badge/KDE%20Store-WhatsGlass-1d99f3?logo=kde&logoColor=white"></a>
+  <a href="https://github.com/elblasy33/whatsglass/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/elblasy33/whatsglass"></a>
+  <img alt="Plasma 6" src="https://img.shields.io/badge/Plasma-6-1d99f3">
+  <img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-green">
+</p>
+
 <p align="center"><img src="docs/screenshots/hero.png" alt="WhatsGlass in the panel (left) and on the desktop in single-column mode (right)" width="800"></p>
 
 > **واتس جلاس** — ويدجت واتساب زجاجي أصلي لسطح المكتب واللوحة في **KDE Plasma 6**، يتيح جميع إمكانيات واتساب ويب مع وضع العمود الواحد، وتغبيش الخصوصية، ونافذة عائمة بضغطة واحدة.
@@ -36,7 +43,16 @@ Requires Qt6 WebEngine QML module:
 
 *(If `QtWebEngine` is not installed yet, the widget displays friendly installation instructions instead of crashing.)*
 
-## Install Locally / Package for KDE Store
+## Install
+**From Plasma (recommended):** right-click the desktop → **Add Widgets…** → **Get New Widgets…** → **Download New Plasma Widgets…** → search **WhatsGlass** → **Install**.
+Or from the [KDE Store page](https://store.kde.org/p/2383422/).
+
+**From a file:** download `whatsglass-<version>.plasmoid` from [Releases](https://github.com/elblasy33/whatsglass/releases/latest), then
+`kpackagetool6 -t Plasma/Applet -i whatsglass-<version>.plasmoid` (use `-u` to upgrade).
+
+**التثبيت من سطح المكتب:** كليك يمين ← إضافة ويدجتات ← تحميل ويدجتات جديدة ← ابحث عن WhatsGlass ← تثبيت.
+
+## Build from Source / Package for KDE Store
 ```bash
 ./package.sh
 ```

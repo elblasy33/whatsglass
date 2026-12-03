@@ -1,5 +1,7 @@
 # KDE Store listing — WhatsGlass
 
+Live page: https://store.kde.org/p/2383422/
+
 Ready-to-paste material for **store.kde.org** (Plasma 6). Upload the file built by `./package.sh` (`dist/whatsglass-<version>.plasmoid`).
 
 ## Placement
@@ -11,6 +13,11 @@ Ready-to-paste material for **store.kde.org** (Plasma 6). Upload the file built 
 | Version | from `plasmoid/metadata.json` (currently 1.1.0) |
 | Homepage / source | https://github.com/elblasy33/whatsglass |
 | `metadata.json` Category | `Online Services` (shown in *Add Widgets*) |
+
+## Logo
+Upload `docs/logo/whatsglass-512.png` (512×512, transparent background) as the product logo.
+Smaller renders (`-256`, `-128`) are alongside; the source is `assets/whatsglass.svg`
+(re-render with headless Chrome — ImageMagick drops the SVG gradients).
 
 ## Tags
 Use these (the store takes free-form tags; first ones matter most):
