@@ -20,7 +20,7 @@
 
     const STYLE_ID = "whatsglass-injected-style";
     const BACK_BTN_ID = "whatsglass-back-btn";
-    const PANE_CLASSES = ["wg-two-root", "wg-side-pane", "wg-main-pane", "wg-drawer-pane", "wg-nav-pane", "wg-fluid", "wg-row-decor"];
+    const PANE_CLASSES = ["wg-two-root", "wg-side-pane", "wg-main-pane", "wg-drawer-pane", "wg-nav-pane", "wg-fluid"];
 
     const LABELS = {
         en: { back: "Back to chats" },
@@ -189,12 +189,35 @@
             max-width: 100% !important;
         }
 
-        /* Wide-layout dividers and resize handles would show as stray vertical lines */
-        html.wg-logged-in.wg-compact .wg-row-decor {
+        /* WhatsApp's overlay drawers (settings, new chat, profile… = drawer-left /
+         * drawer-middle, and drawer-fullscreen) sit at wide-layout offsets with a
+         * left border: closed, they drew two stray vertical lines over the chat;
+         * open, they covered only part of the column. */
+        html.wg-logged-in.wg-compact [data-testid="drawer-left"],
+        html.wg-logged-in.wg-compact [data-testid="drawer-middle"] {
+            border-left-color: transparent !important;
+            border-right-color: transparent !important;
+        }
+        html.wg-logged-in.wg-compact .wg-overlay-open {
+            position: absolute !important;
+            inset-inline-start: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            height: 100% !important;
+            flex: none !important;
+        }
+        html.wg-logged-in.wg-compact [data-testid="drawer-fullscreen"] {
+            inset-inline-start: 0 !important;
+            width: 100% !important;
+        }
+        html.wg-logged-in.wg-compact.wg-any-overlay #${BACK_BTN_ID} {
             display: none !important;
         }
-        html.wg-logged-in.wg-compact .wg-two-root::before,
-        html.wg-logged-in.wg-compact .wg-two-root::after {
+
+        /* Crowded chat header: least important actions are folded by fitHeader() */
+        html.wg-logged-in.wg-compact #main header .wg-hdr-hidden {
             display: none !important;
         }
 
@@ -290,28 +313,37 @@
 
         /* =========================================================
          *  PRIVACY BLUR MODE
+         *  Anchored on roles and dir attributes (stable), not on WhatsApp's
+         *  old .message-in/.message-out classes, which no longer exist.
+         *  Hovering an item reveals it.
          * ========================================================= */
-        html.wg-logged-in.wg-privacy #pane-side [role="listitem"] span[title],
+        /* Chat list: names, last-message previews, avatars */
+        html.wg-logged-in.wg-privacy #pane-side [role="row"] span[dir],
         html.wg-logged-in.wg-privacy #pane-side [role="row"] span[title],
-        html.wg-logged-in.wg-privacy #pane-side [role="listitem"] img,
         html.wg-logged-in.wg-privacy #pane-side [role="row"] img,
+        html.wg-logged-in.wg-privacy #pane-side [role="listitem"] span[dir],
+        html.wg-logged-in.wg-privacy #pane-side [role="listitem"] span[title],
+        html.wg-logged-in.wg-privacy #pane-side [role="listitem"] img,
+        /* Open chat: header name / status, avatar, every message row */
+        html.wg-logged-in.wg-privacy #main header span[dir],
         html.wg-logged-in.wg-privacy #main header span[title],
         html.wg-logged-in.wg-privacy #main header img,
-        html.wg-logged-in.wg-privacy #main .message-in,
-        html.wg-logged-in.wg-privacy #main .message-out,
+        html.wg-logged-in.wg-privacy #main [role="row"],
         html.wg-logged-in.wg-privacy [data-testid="msg-container"],
         html.wg-logged-in.wg-privacy [data-testid="cell-frame-container"] {
             filter: blur(7px) !important;
             transition: filter 0.18s ease !important;
         }
-        html.wg-logged-in.wg-privacy #pane-side [role="listitem"]:hover span[title],
+        html.wg-logged-in.wg-privacy #pane-side [role="row"]:hover span[dir],
         html.wg-logged-in.wg-privacy #pane-side [role="row"]:hover span[title],
-        html.wg-logged-in.wg-privacy #pane-side [role="listitem"]:hover img,
         html.wg-logged-in.wg-privacy #pane-side [role="row"]:hover img,
+        html.wg-logged-in.wg-privacy #pane-side [role="listitem"]:hover span[dir],
+        html.wg-logged-in.wg-privacy #pane-side [role="listitem"]:hover span[title],
+        html.wg-logged-in.wg-privacy #pane-side [role="listitem"]:hover img,
+        html.wg-logged-in.wg-privacy #main header:hover span[dir],
         html.wg-logged-in.wg-privacy #main header:hover span[title],
         html.wg-logged-in.wg-privacy #main header:hover img,
-        html.wg-logged-in.wg-privacy #main .message-in:hover,
-        html.wg-logged-in.wg-privacy #main .message-out:hover,
+        html.wg-logged-in.wg-privacy #main [role="row"]:hover,
         html.wg-logged-in.wg-privacy [data-testid="msg-container"]:hover,
         html.wg-logged-in.wg-privacy [data-testid="cell-frame-container"]:hover {
             filter: blur(0px) !important;
@@ -414,6 +446,8 @@
             if (paneRow) clearPaneTags();
             return;
         }
+        // While the widget is collapsed the page is 0px wide: nothing can be measured.
+        if (window.innerWidth < 50) return;
         if (paneRow && paneRow.isConnected && paneRow.contains(side) && signatureOf(paneRow) === paneSignature) {
             updateDrawerState();
             return;
@@ -431,11 +465,10 @@
             let seenMain = false;
             Array.from(row.children).forEach(function (child) {
                 if (child === found.sideColumn) { seenSide = true; return; }
-                if (isFloating(child)) {
-                    // Pane resizer handles / divider lines are absolutely positioned
-                    // at wide-layout offsets: hidden in single-column mode.
-                    const r = child.getBoundingClientRect();
-                    if (r.width <= 16) child.classList.add("wg-row-decor");
+                // Overlays (full-screen drawer, toast container…) are left alone.
+                if (isFloating(child)) return;
+                if (child.dataset && child.dataset.testid === "drawer-right") {
+                    child.classList.add("wg-drawer-pane");
                     return;
                 }
                 if (!seenSide) {
@@ -456,6 +489,51 @@
             paneSignature = signatureOf(row);
         }
         updateDrawerState();
+    }
+
+    const OVERLAY_DRAWERS = ['[data-testid="drawer-left"]', '[data-testid="drawer-middle"]', '[data-testid="drawer-fullscreen"]'];
+
+    function hasContent(el) {
+        return el.childElementCount > 0 && (el.textContent || "").trim().length > 0;
+    }
+
+    function updateOverlayState() {
+        let any = false;
+        document.querySelectorAll(OVERLAY_DRAWERS.join(",")).forEach(function (d) {
+            const open = hasContent(d);
+            // drawer-fullscreen is already absolutely positioned; it only needs widening.
+            d.classList.toggle("wg-overlay-open", open && d.dataset.testid !== "drawer-fullscreen");
+            if (open) any = true;
+        });
+        root.classList.toggle("wg-any-overlay", any);
+    }
+
+    /* Hide header actions from the least important (leftmost in reading order)
+     * until the chat title has room. Search and the ⋮ menu always stay. */
+    const MIN_TITLE_WIDTH = 150; // avatar (~55px) + a readable name
+    let fittingHeader = false;
+
+    function fitHeader() {
+        const header = document.querySelector("#main header");
+        if (!header || fittingHeader) return;
+        fittingHeader = true;
+        try {
+            header.querySelectorAll(".wg-hdr-hidden").forEach(function (el) { el.classList.remove("wg-hdr-hidden"); });
+            if (!state.compact || header.childElementCount < 2) return;
+            const titleBlock = header.firstElementChild;
+            let actions = header.lastElementChild;
+            while (actions && actions.childElementCount === 1) actions = actions.firstElementChild;
+            if (!actions || actions === titleBlock) return;
+            const items = Array.from(actions.children);
+            for (let i = 0; i < items.length - 2; i++) {
+                const crowded = titleBlock.getBoundingClientRect().width < MIN_TITLE_WIDTH
+                    || header.scrollWidth > header.clientWidth + 1;
+                if (!crowded) break;
+                items[i].classList.add("wg-hdr-hidden");
+            }
+        } finally {
+            fittingHeader = false;
+        }
     }
 
     function updateDrawerState() {
@@ -486,6 +564,7 @@
         state.chatOpen = true;
         root.classList.add("wg-chat-open");
         tagWhatsAppPanes();
+        fitHeader();
         positionBackButton();
     }
 
@@ -577,8 +656,12 @@
             return;
         }
         tagWhatsAppPanes();
+        updateOverlayState();
         trackConversation();
-        if (state.compact && state.chatOpen) positionBackButton();
+        if (state.compact && state.chatOpen) {
+            fitHeader();
+            positionBackButton();
+        }
     }
 
     function syncClasses() {
@@ -589,6 +672,7 @@
         if (!state.compact) {
             state.chatOpen = false;
             root.classList.remove("wg-chat-open");
+            fitHeader();
         } else if (document.getElementById("main") && state.chatOpen) {
             root.classList.add("wg-chat-open");
         }
@@ -630,8 +714,14 @@
         }
     }, true);
 
+    // Sizes change when the widget is expanded or resized: re-measure the panes.
     window.addEventListener("resize", function () {
-        if (state.compact && state.chatOpen) requestAnimationFrame(positionBackButton);
+        paneSignature = "";
+        if (state.loggedIn) tagWhatsAppPanes();
+        if (state.compact && state.chatOpen) {
+            fitHeader();
+            positionBackButton();
+        }
     });
 
     // Debounced with a timer rather than requestAnimationFrame: rAF is paused
