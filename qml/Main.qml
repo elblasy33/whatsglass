@@ -17,7 +17,7 @@ Window {
     property bool pageLoaded: false
 
     readonly property bool effectiveCompact: controller.autoCompact
-                                             ? (root.width < 660)
+                                             ? (root.width / Math.max(0.1, controller.zoomFactor) < 660)
                                              : controller.compactMode
 
     readonly property bool isCurrentlyFloating: controller.floatingMode || controller.elevated

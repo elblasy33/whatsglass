@@ -23,7 +23,8 @@ Item {
             glass: cfg.glassEnabled,
             opacity: cfg.glassOpacity,
             privacy: cfg.privacyBlur,
-            compact: container.compactEffective
+            compact: container.compactEffective,
+            lang: app ? app.lang : "en"
         })
         webView.runJavaScript(script)
     }
@@ -40,6 +41,7 @@ Item {
         function onGlassEnabledChanged() { container.applyWebStyle() }
         function onGlassOpacityChanged() { container.applyWebStyle() }
         function onPrivacyBlurChanged() { container.applyWebStyle() }
+        function onLanguageChanged() { container.applyWebStyle() }
         function onUserAgentChanged() {
             if (container.whatsProfile && cfg.userAgent.length > 0) {
                 container.whatsProfile.httpUserAgent = cfg.userAgent

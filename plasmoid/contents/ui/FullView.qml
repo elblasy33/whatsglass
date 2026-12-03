@@ -16,9 +16,7 @@ Item {
 
     readonly property var cfg: Plasmoid.configuration
     readonly property color fg: Kirigami.Theme.textColor
-    readonly property bool isCompactLayout: cfg.autoCompact
-                                            ? (width < cfg.compactThreshold)
-                                            : cfg.forceCompact
+    readonly property bool isCompactLayout: app.effectiveCompact
 
     property string toastText: ""
 

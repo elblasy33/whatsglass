@@ -20,8 +20,9 @@ PlasmoidItem {
     property real activeWidth: 420
     readonly property bool webEngineMissing: webLoader.status === Loader.Error
 
+    // Compare in CSS pixels: WhatsApp lays out at width / zoom, not at the item width.
     readonly property bool effectiveCompact: cfg.autoCompact
-                                             ? (activeWidth < cfg.compactThreshold)
+                                             ? (activeWidth / Math.max(0.1, cfg.zoomFactor) < cfg.compactThreshold)
                                              : cfg.forceCompact
 
     // Plasma widget integration (Desktop + Panel + Edit Mode)

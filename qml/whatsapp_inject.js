@@ -1,3 +1,18 @@
+/*
+ * WhatsGlass — WhatsApp Web enhancement layer.
+ *
+ * Canonical source shared by the standalone app (loaded from Qt resources) and
+ * the Plasma widget (embedded by tools/gen_plasmoid_inject.py). It is injected
+ * on every load and re-applied with window.__whatsGlass.apply(cfg).
+ *
+ * cfg = { glass: bool, opacity: number, privacy: bool, compact: bool, lang: "ar" | "en" }
+ *
+ * Design rules:
+ *  - Never depend on WhatsApp's hashed class names; anchor on stable ids
+ *    (#app, #side, #pane-side, #main) and on DOM order.
+ *  - Only add our own "wg-*" classes / elements, so WhatsApp's React tree is
+ *    never fought over.
+ */
 (function () {
     if (window.__whatsGlass) {
         return;
@@ -5,42 +20,41 @@
 
     const STYLE_ID = "whatsglass-injected-style";
     const BACK_BTN_ID = "whatsglass-back-btn";
+    const PANE_CLASSES = ["wg-two-root", "wg-side-pane", "wg-main-pane", "wg-drawer-pane", "wg-nav-pane", "wg-fluid"];
+
+    const LABELS = {
+        en: { back: "Back to chats" },
+        ar: { back: "رجوع للمحادثات" }
+    };
 
     const state = {
         glass: true,
         opacity: 0.72,
         privacy: false,
         compact: false,
+        lang: "en",
         chatOpen: false,
         loggedIn: false
     };
 
+    const BACK_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">'
+        + '<path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>';
+
     const CSS = `
         /* Slim translucent scrollbars */
-        ::-webkit-scrollbar {
-            width: 5px !important;
-            height: 5px !important;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent !important;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.22) !important;
-            border-radius: 999px !important;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(255, 255, 255, 0.38) !important;
-        }
+        ::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
+        ::-webkit-scrollbar-track { background: transparent !important; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.20) !important; border-radius: 999px !important; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.36) !important; }
 
         /* =========================================================
-         *  QR CODE LOGIN PAGE (Always centered, crisp & scannable)
+         *  QR CODE LOGIN PAGE (centered, crisp, scannable at any width)
          * ========================================================= */
         html.wg-login-page,
         html.wg-login-page body {
             overflow-y: auto !important;
-            overflow-x: auto !important;
+            overflow-x: hidden !important;
         }
-
         html.wg-login-page.wg-glass,
         html.wg-login-page.wg-glass body,
         html.wg-login-page.wg-glass #app,
@@ -49,11 +63,13 @@
             background-color: transparent !important;
             color: #eef2ff !important;
         }
-
+        html.wg-login-page .landing-wrapper,
+        html.wg-login-page #app > div {
+            min-width: 0 !important;
+        }
         html.wg-login-page .landing-wrapper::before {
             display: none !important;
         }
-
         html.wg-login-page .landing-window {
             width: 100% !important;
             max-width: 100% !important;
@@ -65,7 +81,6 @@
             background: rgba(16, 22, 38, 0.55) !important;
             border-radius: 14px !important;
         }
-
         html.wg-login-page .landing-main > div {
             display: flex !important;
             flex-wrap: wrap !important;
@@ -76,7 +91,6 @@
             width: 100% !important;
             min-width: 0 !important;
         }
-
         html.wg-login-page [data-ref],
         html.wg-login-page canvas {
             background-color: #ffffff !important;
@@ -89,7 +103,7 @@
         }
 
         /* =========================================================
-         *  FROSTED GLASS MODE (Logged-in WhatsApp UI - Safe CSS vars only)
+         *  FROSTED GLASS MODE (logged-in UI — CSS variables only)
          * ========================================================= */
         html.wg-logged-in.wg-glass,
         html.wg-logged-in.wg-glass body,
@@ -130,76 +144,121 @@
             --modal-backdrop: rgba(8, 12, 22, 0.65) !important;
             --modal-background: rgba(20, 26, 44, 0.96) !important;
         }
-
         html.wg-logged-in.wg-glass [data-asset-chat-background-dark],
         html.wg-logged-in.wg-glass [data-asset-chat-background-light] {
             opacity: 0.08 !important;
         }
 
         /* =========================================================
-         *  SMART SINGLE-COLUMN COMPACT MODE (Surgical pane classes only)
+         *  SINGLE-COLUMN (MOBILE-LIKE) COMPACT MODE
+         *  Panes are tagged by DOM order around #side:
+         *    [nav-pane] [side-pane] [main-pane] [drawer-pane...]
          * ========================================================= */
+        html.wg-logged-in.wg-compact,
+        html.wg-logged-in.wg-compact body,
+        html.wg-logged-in.wg-compact #app,
+        html.wg-logged-in.wg-compact .wg-fluid,
+        html.wg-logged-in.wg-compact #side {
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+        html.wg-logged-in.wg-compact body {
+            overflow-x: hidden !important;
+        }
         html.wg-logged-in.wg-compact .wg-two-root {
             min-width: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
         }
 
-        html.wg-logged-in.wg-compact:not(.wg-chat-open) .wg-right-pane {
+        /* Chat list view */
+        html.wg-logged-in.wg-compact:not(.wg-chat-open) .wg-main-pane,
+        html.wg-logged-in.wg-compact:not(.wg-chat-open) .wg-drawer-pane {
             display: none !important;
         }
-
         html.wg-logged-in.wg-compact:not(.wg-chat-open) .wg-side-pane {
             flex: 1 1 auto !important;
             width: auto !important;
             max-width: 100% !important;
             min-width: 0 !important;
+            animation: wg-pane-back 0.2s ease-out;
         }
 
+        /* Conversation view */
         html.wg-logged-in.wg-compact.wg-chat-open .wg-side-pane,
         html.wg-logged-in.wg-compact.wg-chat-open .wg-nav-pane {
             display: none !important;
         }
-
-        html.wg-logged-in.wg-compact.wg-chat-open .wg-right-pane {
+        html.wg-logged-in.wg-compact.wg-chat-open .wg-main-pane {
             flex: 1 1 100% !important;
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
+            animation: wg-pane-in 0.2s ease-out;
         }
 
-        /* Floating Back Button in Compact Chat View */
+        /* Contact info / search / media drawer takes the whole column instead of squeezing the chat */
+        html.wg-logged-in.wg-compact.wg-chat-open.wg-drawer-open .wg-main-pane {
+            display: none !important;
+        }
+        html.wg-logged-in.wg-compact.wg-chat-open.wg-drawer-open .wg-drawer-pane {
+            flex: 1 1 100% !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            animation: wg-pane-in 0.2s ease-out;
+        }
+
+        @keyframes wg-pane-in {
+            from { opacity: 0; transform: translateX(var(--wg-slide, 28px)); }
+            to   { opacity: 1; transform: none; }
+        }
+        @keyframes wg-pane-back {
+            from { opacity: 0; transform: translateX(calc(var(--wg-slide, 28px) * -0.6)); }
+            to   { opacity: 1; transform: none; }
+        }
+        html.wg-rtl { --wg-slide: -28px; }
+        @media (prefers-reduced-motion: reduce) {
+            html.wg-compact .wg-side-pane,
+            html.wg-compact .wg-main-pane,
+            html.wg-compact .wg-drawer-pane { animation: none !important; }
+        }
+
+        /* Back button: sits at the start edge of the chat header, follows RTL */
         #${BACK_BTN_ID} {
             position: fixed;
-            top: 10px;
-            left: 10px;
+            top: var(--wg-back-top, 12px);
+            left: 8px;
+            right: auto;
             z-index: 99999;
             display: none;
             align-items: center;
             justify-content: center;
-            gap: 5px;
-            height: 32px;
-            padding: 0 12px;
-            border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            background: rgba(16, 24, 42, 0.86);
-            color: #ffffff;
-            font-family: system-ui, -apple-system, sans-serif;
-            font-size: 13px;
-            font-weight: 600;
+            width: 36px;
+            height: 36px;
+            padding: 0;
+            margin: 0;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(22, 30, 50, 0.72);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            color: #e9edef;
             cursor: pointer;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-            transition: transform 0.14s ease, background 0.14s ease;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.30);
+            transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
         }
-        #${BACK_BTN_ID}:hover {
-            background: rgba(34, 197, 94, 0.88);
-            transform: scale(1.03);
-        }
-        html.wg-logged-in.wg-compact.wg-chat-open #${BACK_BTN_ID} {
+        html.wg-rtl #${BACK_BTN_ID} { left: auto; right: 8px; }
+        html.wg-rtl #${BACK_BTN_ID} svg { transform: scaleX(-1); }
+        #${BACK_BTN_ID}:hover { background: #25d366; color: #0b141a; border-color: transparent; }
+        #${BACK_BTN_ID}:active { transform: scale(0.92); }
+        #${BACK_BTN_ID}:focus-visible { outline: 2px solid #25d366; outline-offset: 2px; }
+
+        html.wg-logged-in.wg-compact.wg-chat-open:not(.wg-drawer-open) #${BACK_BTN_ID} {
             display: inline-flex;
         }
         html.wg-logged-in.wg-compact.wg-chat-open #main header {
-            padding-left: 86px !important;
+            padding-inline-start: 52px !important;
         }
 
         /* =========================================================
@@ -218,7 +277,6 @@
             filter: blur(7px) !important;
             transition: filter 0.18s ease !important;
         }
-
         html.wg-logged-in.wg-privacy #pane-side [role="listitem"]:hover span[title],
         html.wg-logged-in.wg-privacy #pane-side [role="row"]:hover span[title],
         html.wg-logged-in.wg-privacy #pane-side [role="listitem"]:hover img,
@@ -233,13 +291,19 @@
         }
     `;
 
+    const root = document.documentElement;
+
+    function label(key) {
+        const table = LABELS[state.lang] || LABELS.en;
+        return table[key] || LABELS.en[key];
+    }
+
     function ensureStyle() {
-        let el = document.getElementById(STYLE_ID);
-        if (!el) {
-            el = document.createElement("style");
+        if (!document.getElementById(STYLE_ID)) {
+            const el = document.createElement("style");
             el.id = STYLE_ID;
             el.textContent = CSS;
-            (document.head || document.documentElement).appendChild(el);
+            (document.head || root).appendChild(el);
         }
     }
 
@@ -249,82 +313,183 @@
             btn = document.createElement("button");
             btn.id = BACK_BTN_ID;
             btn.type = "button";
-            btn.title = "Back to Chats (Esc)";
-            btn.innerHTML = "&#8592; Chats";
+            btn.innerHTML = BACK_ICON;
             btn.addEventListener("click", function (e) {
+                e.preventDefault();
                 e.stopPropagation();
                 closeCompactChat();
             });
             document.body.appendChild(btn);
         }
+        if (btn) {
+            const text = label("back") + " (Esc)";
+            if (btn.title !== text) {
+                btn.title = text;
+                btn.setAttribute("aria-label", label("back"));
+            }
+        }
     }
+
+    /* WhatsApp's UI direction follows its own language setting, not ours. */
+    function detectDirection() {
+        const probe = document.getElementById("app") || document.body;
+        const rtl = !!probe && window.getComputedStyle(probe).direction === "rtl";
+        root.classList.toggle("wg-rtl", rtl);
+    }
+
+    /* ---------------------------------------------------------------
+     *  Pane tagging
+     * --------------------------------------------------------------- */
+    let paneRow = null;
+    let paneSignature = "";
 
     function clearPaneTags() {
-        document.querySelectorAll(".wg-two-root,.wg-side-pane,.wg-right-pane,.wg-nav-pane").forEach(function (el) {
-            el.classList.remove("wg-two-root", "wg-side-pane", "wg-right-pane", "wg-nav-pane");
+        document.querySelectorAll("." + PANE_CLASSES.join(",.")).forEach(function (el) {
+            el.classList.remove.apply(el.classList, PANE_CLASSES);
         });
+        paneRow = null;
+        paneSignature = "";
     }
 
-    function tagWhatsAppPanes(force) {
-        const side = document.getElementById("side");
-        if (!side) {
-            clearPaneTags();
-            return;
-        }
-        if (!force && document.querySelector(".wg-two-root") && document.querySelector(".wg-side-pane")) {
-            return;
-        }
-        clearPaneTags();
+    function signatureOf(row) {
+        return row.childElementCount + ":" + Array.from(row.children).map(function (c) {
+            return c.tagName;
+        }).join(",");
+    }
 
-        // Walk up from #side to find the horizontal multi-pane flex row holding #side & right pane
+    function isFloating(el) {
+        const pos = window.getComputedStyle(el).position;
+        return pos === "absolute" || pos === "fixed";
+    }
+
+    function locatePaneRow(side) {
+        // Walk up from #side to the horizontal row that holds the panes side by side.
         let sideColumn = side;
         let row = side.parentElement;
         while (row && row !== document.body) {
             const style = window.getComputedStyle(row);
-            const children = Array.from(row.children).filter(function (c) {
+            const visibleKids = Array.from(row.children).filter(function (c) {
                 const r = c.getBoundingClientRect();
                 return r.width > 0 && r.height > 100;
             });
-            if ((style.display === "flex" || row.classList.contains("two")) && children.length >= 2) {
-                break;
+            if ((style.display === "flex" || row.classList.contains("two")) && visibleKids.length >= 2) {
+                return { row: row, sideColumn: sideColumn };
             }
             sideColumn = row;
             row = row.parentElement;
         }
+        return null;
+    }
 
-        if (!row || row === document.body) return;
+    function tagWhatsAppPanes() {
+        const side = document.getElementById("side");
+        if (!side) {
+            if (paneRow) clearPaneTags();
+            return;
+        }
+        if (paneRow && paneRow.isConnected && paneRow.contains(side) && signatureOf(paneRow) === paneSignature) {
+            updateDrawerState();
+            return;
+        }
 
-        row.classList.add("wg-two-root");
-        sideColumn.classList.add("wg-side-pane");
-
-        Array.from(row.children).forEach(function (child) {
-            if (child === sideColumn) return;
-            const r = child.getBoundingClientRect();
-            if (r.height < 100) return;
-            if (r.width <= 90 && !child.querySelector("#main")) {
-                child.classList.add("wg-nav-pane");
-            } else {
-                child.classList.add("wg-right-pane");
+        // Every hiding rule is keyed on our pane classes, so once they are cleared
+        // all panes are laid out again and can be measured.
+        clearPaneTags();
+        const found = locatePaneRow(side);
+        if (found) {
+            const row = found.row;
+            row.classList.add("wg-two-root");
+            found.sideColumn.classList.add("wg-side-pane");
+            let seenSide = false;
+            let seenMain = false;
+            Array.from(row.children).forEach(function (child) {
+                if (child === found.sideColumn) { seenSide = true; return; }
+                if (isFloating(child)) return;
+                if (!seenSide) {
+                    child.classList.add("wg-nav-pane");
+                } else if (!seenMain) {
+                    // Skip tiny helper nodes that may sit between the list and the chat.
+                    if (child.getBoundingClientRect().width < 100 && !child.querySelector("#main")) return;
+                    child.classList.add("wg-main-pane");
+                    seenMain = true;
+                } else {
+                    child.classList.add("wg-drawer-pane");
+                }
+            });
+            for (let el = row.parentElement; el && el !== document.body; el = el.parentElement) {
+                el.classList.add("wg-fluid");
             }
-        });
+            paneRow = row;
+            paneSignature = signatureOf(row);
+        }
+        updateDrawerState();
+    }
+
+    function updateDrawerState() {
+        let open = false;
+        if (paneRow) {
+            const drawers = paneRow.querySelectorAll(":scope > .wg-drawer-pane");
+            for (let i = 0; i < drawers.length && !open; i++) {
+                const d = drawers[i];
+                open = d.childElementCount > 0 && (d.textContent || "").trim().length > 0;
+            }
+        }
+        root.classList.toggle("wg-drawer-open", open);
+    }
+
+    /* ---------------------------------------------------------------
+     *  Compact navigation (chat list <-> conversation)
+     * --------------------------------------------------------------- */
+    function positionBackButton() {
+        const header = document.querySelector("#main header");
+        if (!header) return;
+        const r = header.getBoundingClientRect();
+        if (r.height <= 0) return;
+        const top = Math.max(4, Math.round(r.top + (r.height - 36) / 2));
+        root.style.setProperty("--wg-back-top", top + "px");
     }
 
     function openCompactChat() {
         state.chatOpen = true;
-        document.documentElement.classList.add("wg-chat-open");
+        root.classList.add("wg-chat-open");
         tagWhatsAppPanes();
+        positionBackButton();
     }
 
     function closeCompactChat() {
         state.chatOpen = false;
-        document.documentElement.classList.remove("wg-chat-open");
+        root.classList.remove("wg-chat-open");
         tagWhatsAppPanes();
+    }
+
+    /* Identify the open conversation, so switching chats (from the list, search,
+     * a notification or a keyboard shortcut) always reveals it in compact mode. */
+    let lastMainEl = null;
+    let lastChatKey = null;
+
+    function chatKey(main) {
+        const title = main.querySelector("header span[title], header [dir='auto']");
+        return title ? (title.getAttribute("title") || title.textContent || "") : "";
+    }
+
+    function trackConversation() {
+        const main = document.getElementById("main");
+        if (!main) {
+            if (lastMainEl) closeCompactChat();
+            lastMainEl = null;
+            lastChatKey = null;
+            return;
+        }
+        const key = chatKey(main);
+        const changed = main !== lastMainEl || (key && key !== lastChatKey);
+        lastMainEl = main;
+        if (key) lastChatKey = key;
+        if (changed && state.compact) openCompactChat();
     }
 
     function detectLoginState() {
         const hasChats = !!document.getElementById("pane-side") || !!document.getElementById("side");
         state.loggedIn = hasChats;
-        const root = document.documentElement;
         root.classList.toggle("wg-logged-in", hasChats);
         root.classList.toggle("wg-login-page", !hasChats);
     }
@@ -347,79 +512,85 @@
         }
     }
 
-    function syncClasses() {
+    function refresh() {
         ensureStyle();
         ensureBackButton();
         detectLoginState();
-
-        const root = document.documentElement;
-        root.classList.toggle("wg-glass", !!state.glass);
-        root.classList.toggle("wg-privacy", !!state.privacy);
-        root.classList.toggle("wg-compact", !!state.compact);
-        root.style.setProperty("--wg-bg-alpha", String(state.opacity));
+        detectDirection();
         enforceDarkModeForGlass();
         centerQrIfPresent();
 
         if (!state.loggedIn) {
             clearPaneTags();
-        } else {
-            tagWhatsAppPanes();
-            const hasMain = !!document.getElementById("main");
-            if (state.compact && hasMain && state.chatOpen) {
-                root.classList.add("wg-chat-open");
-            } else if (!hasMain) {
-                state.chatOpen = false;
-                root.classList.remove("wg-chat-open");
-            }
+            return;
         }
+        tagWhatsAppPanes();
+        trackConversation();
+        if (state.compact && state.chatOpen) positionBackButton();
     }
 
+    function syncClasses() {
+        root.classList.toggle("wg-glass", !!state.glass);
+        root.classList.toggle("wg-privacy", !!state.privacy);
+        root.classList.toggle("wg-compact", !!state.compact);
+        root.style.setProperty("--wg-bg-alpha", String(state.opacity));
+        if (!state.compact) {
+            state.chatOpen = false;
+            root.classList.remove("wg-chat-open");
+        } else if (document.getElementById("main") && state.chatOpen) {
+            root.classList.add("wg-chat-open");
+        }
+        refresh();
+    }
+
+    /* Fallback for clicks on the chat that is already open in the background. */
     document.addEventListener("click", function (ev) {
-        if (!state.loggedIn || !state.compact) return;
+        if (!state.loggedIn || !state.compact || state.chatOpen) return;
         const paneSide = document.getElementById("pane-side");
         if (paneSide && paneSide.contains(ev.target)) {
             setTimeout(function () {
-                if (document.getElementById("main")) {
-                    openCompactChat();
-                }
-            }, 90);
+                if (document.getElementById("main")) openCompactChat();
+            }, 120);
         }
     }, true);
 
+    function canGoBack() {
+        return state.loggedIn && state.compact && state.chatOpen
+            && !root.classList.contains("wg-drawer-open");
+    }
+
     document.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape" && state.loggedIn && state.compact && state.chatOpen) {
-            const active = document.activeElement;
-            const isTyping = active && (active.isContentEditable || active.tagName === "INPUT" || active.tagName === "TEXTAREA");
-            if (!isTyping || (active.textContent || "").trim() === "") {
-                closeCompactChat();
-            }
+        if (ev.key !== "Escape" || !canGoBack() || ev.defaultPrevented) return;
+        // Leave Escape to WhatsApp while a menu, dialog or popup is open.
+        if (document.querySelector("[role='dialog'], [role='menu'], [role='application'] [data-animate-dropdown]")) return;
+        const active = document.activeElement;
+        const isTyping = active && (active.isContentEditable || active.tagName === "INPUT" || active.tagName === "TEXTAREA");
+        if (!isTyping || (active.textContent || active.value || "").trim() === "") {
+            closeCompactChat();
         }
     });
 
-    let lastHadMain = false;
-    let rafScheduled = false;
-    const observer = new MutationObserver(function () {
-        if (rafScheduled) return;
-        rafScheduled = true;
-        requestAnimationFrame(function () {
-            rafScheduled = false;
-            ensureStyle();
-            ensureBackButton();
-            detectLoginState();
-            enforceDarkModeForGlass();
-            centerQrIfPresent();
+    // Mouse "back" side button
+    document.addEventListener("mouseup", function (ev) {
+        if (ev.button === 3 && canGoBack()) {
+            ev.preventDefault();
+            closeCompactChat();
+        }
+    }, true);
 
-            if (state.loggedIn) {
-                tagWhatsAppPanes();
-                const hasMain = !!document.getElementById("main");
-                if (state.compact && hasMain && !lastHadMain) {
-                    openCompactChat();
-                } else if (!hasMain && lastHadMain) {
-                    closeCompactChat();
-                }
-                lastHadMain = hasMain;
-            }
-        });
+    window.addEventListener("resize", function () {
+        if (state.compact && state.chatOpen) requestAnimationFrame(positionBackButton);
+    });
+
+    // Debounced with a timer rather than requestAnimationFrame: rAF is paused
+    // while the widget is collapsed, and state must still follow the DOM.
+    let refreshTimer = 0;
+    const observer = new MutationObserver(function () {
+        if (refreshTimer) return;
+        refreshTimer = setTimeout(function () {
+            refreshTimer = 0;
+            refresh();
+        }, 60);
     });
 
     function startObserver() {
@@ -433,10 +604,14 @@
 
     window.__whatsGlass = {
         apply: function (cfg) {
+            const wasCompact = state.compact;
             if (cfg && typeof cfg.glass === "boolean") state.glass = cfg.glass;
             if (cfg && typeof cfg.opacity === "number") state.opacity = cfg.opacity;
             if (cfg && typeof cfg.privacy === "boolean") state.privacy = cfg.privacy;
             if (cfg && typeof cfg.compact === "boolean") state.compact = cfg.compact;
+            if (cfg && typeof cfg.lang === "string") state.lang = cfg.lang;
+            // Narrowing the widget while a chat is open keeps that chat on screen.
+            if (!wasCompact && state.compact && document.getElementById("main")) state.chatOpen = true;
             syncClasses();
         },
         backToChats: closeCompactChat
