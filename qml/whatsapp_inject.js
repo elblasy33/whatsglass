@@ -20,7 +20,7 @@
 
     const STYLE_ID = "whatsglass-injected-style";
     const BACK_BTN_ID = "whatsglass-back-btn";
-    const PANE_CLASSES = ["wg-two-root", "wg-side-pane", "wg-main-pane", "wg-drawer-pane", "wg-nav-pane", "wg-fluid"];
+    const PANE_CLASSES = ["wg-two-root", "wg-side-pane", "wg-main-pane", "wg-drawer-pane", "wg-nav-pane", "wg-fluid", "wg-row-decor"];
 
     const LABELS = {
         en: { back: "Back to chats" },
@@ -187,6 +187,15 @@
             min-width: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
+        }
+
+        /* Wide-layout dividers and resize handles would show as stray vertical lines */
+        html.wg-logged-in.wg-compact .wg-row-decor {
+            display: none !important;
+        }
+        html.wg-logged-in.wg-compact .wg-two-root::before,
+        html.wg-logged-in.wg-compact .wg-two-root::after {
+            display: none !important;
         }
 
         /* Chat list view */
@@ -422,7 +431,13 @@
             let seenMain = false;
             Array.from(row.children).forEach(function (child) {
                 if (child === found.sideColumn) { seenSide = true; return; }
-                if (isFloating(child)) return;
+                if (isFloating(child)) {
+                    // Pane resizer handles / divider lines are absolutely positioned
+                    // at wide-layout offsets: hidden in single-column mode.
+                    const r = child.getBoundingClientRect();
+                    if (r.width <= 16) child.classList.add("wg-row-decor");
+                    return;
+                }
                 if (!seenSide) {
                     child.classList.add("wg-nav-pane");
                 } else if (!seenMain) {
