@@ -184,6 +184,13 @@
         html.wg-logged-in.wg-compact body {
             overflow-x: hidden !important;
         }
+        /* WhatsApp's pane row has min-width: 748px: between the compact breakpoint
+         * and 748px that meant a sideways scrollbar. Let the panes shrink instead. */
+        html.wg-logged-in .wg-two-root,
+        html.wg-logged-in .wg-fluid {
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
         html.wg-logged-in.wg-compact .wg-two-root {
             min-width: 0 !important;
             width: 100% !important;
@@ -618,6 +625,165 @@
         }
     }
 
+    /* ---------------------------------------------------------------
+     *  Dynamic glass for WhatsApp's design system (WDS).
+     *  Surfaces are painted from custom properties with hashed names
+     *  (e.g. --x1eyk6h3: #161717) that change with every release, so they
+     *  are discovered at runtime: read the colours WhatsApp actually paints
+     *  for its surfaces and bubbles, find every custom property resolving to
+     *  one of them, and re-declare it translucent on the very same selectors
+     *  (an !important declaration on the defining element wins).
+     * --------------------------------------------------------------- */
+    const DYN_STYLE_ID = "whatsglass-dynamic-glass";
+    let dynSignature = "";
+    let dynRules = [];   // [{ selector, name, rgb, role }]
+
+    const colorProbe = (function () {
+        let el = null;
+        return function (value) {
+            if (!el) {
+                el = document.createElement("div");
+                el.style.display = "none";
+                (document.body || root).appendChild(el);
+            }
+            el.style.backgroundColor = "";
+            el.style.backgroundColor = value;
+            if (!el.style.backgroundColor) return null;
+            const m = window.getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/);
+            if (!m) return null;
+            const parts = m[1].split(",").map(function (x) { return parseFloat(x); });
+            if (parts.length === 4 && parts[3] < 0.99) return null;   // only solid colours
+            return parts.slice(0, 3).join(", ");
+        };
+    })();
+
+    function paintedRgb(el) {
+        if (!el) return null;
+        const m = window.getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/);
+        if (!m) return null;
+        const parts = m[1].split(",").map(function (x) { return parseFloat(x); });
+        if (parts.length === 4 && parts[3] < 0.99) return null;
+        return parts.slice(0, 3).join(", ");
+    }
+
+    function sampleSurfaceColours() {
+        const roles = {};   // rgb -> role
+        const body = window.getComputedStyle(document.body);
+        function token(name, role) {
+            const v = body.getPropertyValue(name).trim();
+            const rgb = v ? colorProbe(v) : null;
+            if (rgb && !roles[rgb]) roles[rgb] = role;
+        }
+        token("--WDS-systems-bubble-surface-outgoing", "outgoing");
+        token("--WDS-systems-bubble-surface-incoming", "incoming");
+        token("--WDS-systems-chat-surface-composer", "incoming");
+        // Large painted containers: list, nav, panes, headers, intro, chat background
+        const els = [document.getElementById("side"), document.getElementById("pane-side"),
+                     document.querySelector(".wg-two-root"), document.querySelector(".wg-nav-pane"),
+                     document.querySelector(".wg-main-pane"), document.getElementById("main")];
+        document.querySelectorAll("#app header, #pane-side [role='row'], #side > *, .wg-main-pane *").forEach(function (e, i) {
+            if (i < 400) els.push(e);
+        });
+        els.forEach(function (e) {
+            if (!e) return;
+            const r = e.getBoundingClientRect();
+            if (r.width * r.height < 20000) return;
+            const rgb = paintedRgb(e);
+            // Only dark surfaces (glass forces WhatsApp's dark theme): never buttons or accents.
+            if (rgb && !roles[rgb] && luminance(rgb) < 70) roles[rgb] = "surface";
+        });
+        token("--WDS-systems-chat-background-wallpaper", "surface");
+        token("--WDS-surface-default", "surface");
+        token("--WDS-surface-elevated-default", "surface");
+        return roles;
+    }
+
+    function collectDynamicRules() {
+        const existing = document.getElementById(DYN_STYLE_ID);
+        if (existing) existing.disabled = true;   // measure WhatsApp's own colours
+        const roles = sampleSurfaceColours();
+        const rules = [];
+        const appStyle = window.getComputedStyle(document.getElementById("app") || document.body);
+        const resolved = {};
+        function walk(list) {
+            for (let i = 0; i < list.length; i++) {
+                const r = list[i];
+                if (r.cssRules && !r.style) { walk(r.cssRules); continue; }
+                if (!r.style || !r.selectorText) continue;
+                for (let j = 0; j < r.style.length; j++) {
+                    const name = r.style[j];
+                    if (name.indexOf("--") !== 0 || name.indexOf("--wg-") === 0 || /-RGB$/.test(name)) continue;
+                    if (!(name in resolved)) {
+                        const v = appStyle.getPropertyValue(name).trim() || r.style.getPropertyValue(name).trim();
+                        resolved[name] = v && v.length < 40 && v.indexOf("gradient") < 0 ? colorProbe(v) : null;
+                    }
+                    const raw = r.style.getPropertyValue(name).trim();
+                    const own = raw.indexOf("var(") === 0 ? resolved[name] : colorProbe(raw);
+                    if (own && roles[own]) rules.push({ selector: r.selectorText, name: name, rgb: own, role: roles[own] });
+                }
+            }
+        }
+        for (let k = 0; k < document.styleSheets.length; k++) {
+            let list;
+            try { list = document.styleSheets[k].cssRules; } catch (e) { continue; }
+            if (list) walk(list);
+        }
+        if (existing) existing.disabled = false;
+        return rules;
+    }
+
+    function luminance(rgb) {
+        const c = rgb.split(",").map(function (x) { return parseFloat(x); });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+
+    function renderDynamicGlass() {
+        let el = document.getElementById(DYN_STYLE_ID);
+        const want = state.glass && state.loggedIn;
+        if (!want) {
+            if (el) el.remove();
+            return;
+        }
+        const o = Math.max(0, Math.min(1, state.opacity));
+        const bubble = Math.min(0.98, 0.5 + o * 0.5);
+        // Darker surfaces get less tint than lighter (elevated) ones, as in the
+        // original design: depth survives while everything turns to glass.
+        const lums = dynRules.filter(function (r) { return r.role === "surface"; }).map(function (r) { return luminance(r.rgb); });
+        const minL = lums.length ? Math.min.apply(null, lums) : 0;
+        const maxL = lums.length ? Math.max.apply(null, lums) : 1;
+        const bySelector = {};
+        dynRules.forEach(function (r) {
+            let a;
+            if (r.role === "outgoing") a = bubble;
+            else if (r.role === "incoming") a = bubble - 0.02;
+            else {
+                const t = maxL > minL ? (luminance(r.rgb) - minL) / (maxL - minL) : 0.5;
+                a = o <= 0.68 ? o * (0.55 + 0.25 * t) : (0.68 * (0.55 + 0.25 * t)) + (o - 0.68) / 0.32 * (1 - 0.68 * (0.55 + 0.25 * t));
+            }
+            a = Math.max(0, Math.min(1, a));
+            (bySelector[r.selector] = bySelector[r.selector] || []).push(r.name + ": rgba(" + r.rgb + ", " + a.toFixed(3) + ") !important;");
+        });
+        let css = "";
+        Object.keys(bySelector).forEach(function (sel) { css += sel + " { " + bySelector[sel].join(" ") + " }\n"; });
+        if (!el) {
+            el = document.createElement("style");
+            el.id = DYN_STYLE_ID;
+            (document.head || root).appendChild(el);
+        }
+        if (el.textContent !== css) el.textContent = css;
+    }
+
+    function updateDynamicGlass(force) {
+        if (!(state.glass && state.loggedIn)) { renderDynamicGlass(); return; }
+        // WhatsApp lazy-loads CSS and swaps theme classes: rescan when either changes.
+        const sig = document.styleSheets.length + "|" + document.body.className + "|" + (document.getElementById("app") || {}).className;
+        if (force || sig !== dynSignature || !dynRules.length) {
+            dynSignature = sig;
+            dynRules = collectDynamicRules();
+        }
+        renderDynamicGlass();
+    }
+
     function detectLoginState() {
         const hasChats = !!document.getElementById("pane-side") || !!document.getElementById("side");
         state.loggedIn = hasChats;
@@ -654,9 +820,11 @@
         if (!state.loggedIn) {
             clearPaneTags();
             tagLoginPage();
+            renderDynamicGlass();
             return;
         }
         tagWhatsAppPanes();
+        updateDynamicGlass(false);
         updateOverlayState();
         trackConversation();
         if (state.compact && state.chatOpen) {
