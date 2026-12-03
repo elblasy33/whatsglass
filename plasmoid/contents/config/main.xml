@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+
+    <group name="Appearance">
+        <entry name="glassEnabled" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="glassOpacity" type="Double">
+            <default>0.68</default>
+        </entry>
+        <entry name="zoomFactor" type="Double">
+            <default>1.0</default>
+        </entry>
+        <entry name="showHeader" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="showModePill" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="compactShowBadge" type="Bool">
+            <default>true</default>
+        </entry>
+    </group>
+
+    <group name="Behavior">
+        <!-- auto | ar | en -->
+        <entry name="language" type="String">
+            <default>auto</default>
+        </entry>
+        <entry name="autoCompact" type="Bool">
+            <default>true</default>
+        </entry>
+        <entry name="compactThreshold" type="Int">
+            <default>640</default>
+            <min>360</min>
+            <max>1000</max>
+        </entry>
+        <entry name="forceCompact" type="Bool">
+            <default>false</default>
+        </entry>
+        <entry name="privacyBlur" type="Bool">
+            <default>false</default>
+        </entry>
+        <entry name="muteNotifications" type="Bool">
+            <default>false</default>
+        </entry>
+        <entry name="profileName" type="String">
+            <default>WhatsGlassPlasmoid</default>
+        </entry>
+        <entry name="userAgent" type="String">
+            <default>Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36</default>
+        </entry>
+    </group>
+</kcfg>

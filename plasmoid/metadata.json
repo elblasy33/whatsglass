@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "KPlugin": {
+        "Id": "com.github.elblasy33.whatsglass",
+        "Name": "WhatsGlass",
+        "Name[ar]": "واتس جلاس",
+        "Description": "Frosted-glass WhatsApp desktop & panel widget for KDE Plasma 6 — full WhatsApp Web features, compact single-column mode, privacy blur, unread badge",
+        "Description[ar]": "ويدجت واتساب زجاجي لسطح المكتب واللوحة في بلازما 6 — جميع إمكانيات واتساب، وضع العمود الواحد، تغبيش الخصوصية، وعداد الرسائل",
+        "Icon": "internet-chat",
+        "Category": "Online Services",
+        "License": "GPL-3.0-or-later",
+        "Version": "1.0.0",
+        "Authors": [
+            {
+                "Name": "elblasy33"
+            }
+        ],
+        "Website": "https://github.com/elblasy33/whatsglass",
+        "BugReportUrl": "https://github.com/elblasy33/whatsglass/issues"
+    }
+}

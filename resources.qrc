@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/">
+        <file>qml/Main.qml</file>
+        <file>qml/GlassButton.qml</file>
+        <file>qml/SettingsSheet.qml</file>
+        <file>qml/whatsapp_inject.js</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,5 @@
+build/
+dist/
+*.plasmoid
+*.user
+.vscode/
