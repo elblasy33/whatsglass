@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtWebEngine
 import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
+import org.kde.notification
 import "../code/inject.js" as Inject
 
 Item {
@@ -30,6 +31,96 @@ Item {
             lang: app ? app.lang : "en"
         })
         webView.runJavaScript(script)
+    }
+
+    // ---------------------------------------------------------------
+    //  Native KDE notifications for WhatsApp Web notifications
+    //  (QtWebEngine only informs the page; displaying them is ours to do).
+    // ---------------------------------------------------------------
+    readonly property string notificationIcon: Qt.resolvedUrl("../images/whatsglass.svg").toString().replace("file://", "")
+
+    function showDesktopNotification(webNotification) {
+        const kn = desktopNotificationComponent.createObject(container, {
+            title: webNotification.title,
+            text: webNotification.message,
+            webNotification: webNotification
+        })
+        if (!kn) {
+            return
+        }
+        webNotification.closed.connect(function() { if (kn) kn.close() })
+        kn.sendEvent()
+        webNotification.show()
+    }
+
+    function quickReply(webNotification, chatTitle, text) {
+        if (!text || text.trim().length === 0) {
+            return
+        }
+        webNotification.click()
+        const call = "window.__whatsGlass && window.__whatsGlass.sendReply("
+                     + JSON.stringify(chatTitle) + ", " + JSON.stringify(text) + ")"
+        webView.runJavaScript(call)
+        replyCheck.chatTitle = chatTitle
+        replyCheck.restart()
+    }
+
+    // Reads back the quick-reply result; on any failure open the chat instead,
+    // so the user never silently loses a reply.
+    Timer {
+        id: replyCheck
+        property string chatTitle: ""
+        interval: 7000
+        onTriggered: webView.runJavaScript("window.__whatsGlass ? window.__whatsGlass.lastReplyStatus : ''", function(status) {
+            if (status === "sent") {
+                container.toastMessage(app.t("Reply sent to") + " " + chatTitle)
+            } else {
+                container.toastMessage(app.t("Couldn't send the reply — opened the chat instead"))
+                app.activateWidget()
+            }
+        })
+    }
+
+    Component {
+        id: desktopNotificationComponent
+        Notification {
+            id: kn
+            property var webNotification
+            componentName: "plasma_workspace"
+            eventId: "notification"
+            iconName: container.notificationIcon
+            autoDelete: true
+            urgency: Notification.HighUrgency
+            // Show "WhatsGlass" instead of "System Notifications" as the source.
+            hints: ({ "x-kde-display-appname": app.t("WhatsGlass") })
+
+            defaultAction: NotificationAction {
+                label: app.t("Open")
+                onActivated: {
+                    if (kn.webNotification) kn.webNotification.click()
+                    app.activateWidget()
+                }
+            }
+
+            // replyAction is a read-only, lazily created group: configure it in place.
+            replyAction.label: app.t("Reply")
+            replyAction.placeholderText: app.t("Write a reply…")
+            replyAction.submitButtonText: app.t("Send")
+            replyAction.submitButtonIconName: "document-send"
+            replyAction.fallbackBehavior: NotificationReplyAction.UseRegularAction
+
+            property Connections replyConnections: Connections {
+                target: kn.replyAction
+                function onReplied(text) {
+                    container.quickReply(kn.webNotification, kn.title, text)
+                }
+                function onActivated() {
+                    // Notification server without inline replies: just open the chat.
+                    if (kn.webNotification) kn.webNotification.click()
+                    app.activateWidget()
+                }
+            }
+        }
     }
 
     function reloadPage() {
@@ -92,9 +183,10 @@ Item {
             container.toastMessage(app.t("Saved to Downloads:") + " " + download.downloadFileName)
         }
         function onPresentNotification(notification) {
-            if (!cfg.muteNotifications) {
-                notification.show()
+            if (cfg.muteNotifications) {
+                return
             }
+            container.showDesktopNotification(notification)
         }
     }
 

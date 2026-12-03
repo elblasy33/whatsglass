@@ -639,7 +639,51 @@
         }
     }
 
+    /* ---------------------------------------------------------------
+     *  Quick reply from a desktop notification.
+     *  The caller has already "clicked" the web notification, which makes
+     *  WhatsApp open that chat. We only type and send once the open chat's
+     *  title matches the notification title, so a reply can never land in
+     *  the wrong conversation. Result is left in lastReplyStatus.
+     * --------------------------------------------------------------- */
+    function sendReply(expectedTitle, text) {
+        const want = String(expectedTitle || "").trim();
+        const api = window.__whatsGlass;
+        api.lastReplyStatus = "pending";
+        const deadline = Date.now() + 6000;
+
+        function attempt() {
+            const main = document.getElementById("main");
+            const key = main ? chatKey(main).trim() : "";
+            if (!main || !want || key !== want) {
+                if (Date.now() < deadline) { setTimeout(attempt, 150); return; }
+                api.lastReplyStatus = "chat-mismatch";
+                return;
+            }
+            const box = main.querySelector("footer [contenteditable='true']");
+            if (!box) { api.lastReplyStatus = "no-composer"; return; }
+            box.focus();
+            document.execCommand("insertText", false, String(text));
+            setTimeout(function () {
+                const sendIcon = main.querySelector("footer [data-icon*='send']");
+                const sendBtn = sendIcon ? (sendIcon.closest("button, [role='button']") || sendIcon) : null;
+                if (sendBtn) {
+                    sendBtn.click();
+                } else {
+                    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true }));
+                }
+                setTimeout(function () {
+                    api.lastReplyStatus = (box.textContent || "").trim() === "" ? "sent" : "not-sent";
+                }, 400);
+            }, 120);
+        }
+        attempt();
+        return "pending";
+    }
+
     window.__whatsGlass = {
+        lastReplyStatus: "",
+        sendReply: sendReply,
         apply: function (cfg) {
             const wasCompact = state.compact;
             if (cfg && typeof cfg.glass === "boolean") state.glass = cfg.glass;

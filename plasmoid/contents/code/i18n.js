@@ -37,7 +37,13 @@ var AR = {
     "Settings…": "الإعدادات…",
     "Can't reach WhatsApp": "تعذّر الوصول إلى واتساب",
     "Check your internet connection. Retrying automatically…": "تحقق من اتصال الإنترنت. جارٍ إعادة المحاولة تلقائيًا…",
-    "Retry now": "إعادة المحاولة الآن"
+    "Retry now": "إعادة المحاولة الآن",
+    "Open": "فتح",
+    "Reply": "رد",
+    "Write a reply…": "اكتب ردًا…",
+    "Send": "إرسال",
+    "Reply sent to": "تم إرسال الرد إلى",
+    "Couldn't send the reply — opened the chat instead": "تعذّر إرسال الرد — تم فتح المحادثة بدلًا من ذلك"
 }
 
 function tr(lang, key) {

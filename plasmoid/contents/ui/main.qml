@@ -46,6 +46,18 @@ PlasmoidItem {
         }
     }
 
+    // Bring WhatsApp to the front: the floating window if popped out,
+    // otherwise expand the widget (panel popup).
+    function activateWidget() {
+        if (poppedOut) {
+            floatWindow.show()
+            floatWindow.raise()
+            floatWindow.requestActivate()
+        } else {
+            root.expanded = true
+        }
+    }
+
     function togglePopout() {
         poppedOut = !poppedOut
         if (poppedOut) {
