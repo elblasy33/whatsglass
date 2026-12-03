@@ -106,12 +106,15 @@
             box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38) !important;
         }
 
-        /* Startup splash / loading screen: dark glass instead of a white flash */
+        /* Startup splash / loading screen: dark instead of a white flash.
+         * WhatsApp stacks two splash screens (the static one and React's) and
+         * relies on the top one hiding the other, so it must stay opaque —
+         * a translucent splash showed both, doubled and offset. */
         html.wg-glass:not(.wg-logged-in),
         html.wg-glass:not(.wg-logged-in) body,
         html.wg-glass:not(.wg-logged-in) #app {
             background: transparent !important;
-            --startup-background: rgba(12, 16, 28, var(--wg-bg-alpha, 0.58)) !important;
+            --startup-background: rgb(12, 16, 28) !important;
             --startup-background-rgb: 12, 16, 28 !important;
             --startup-icon: rgba(233, 237, 239, 0.35) !important;
             --primary-title: #e9edef !important;

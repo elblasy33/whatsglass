@@ -50,13 +50,20 @@ Or from the [KDE Store page](https://store.kde.org/p/2383422/).
 **From a file:** download `whatsglass-<version>.plasmoid` from [Releases](https://github.com/elblasy33/whatsglass/releases/latest), then
 `kpackagetool6 -t Plasma/Applet -i whatsglass-<version>.plasmoid` (use `-u` to upgrade).
 
+**Upgrading:** Add Widgets… → Get New Widgets… → Download New Plasma Widgets… → **Updates** tab, or `kpackagetool6 -t Plasma/Applet -u whatsglass-<version>.plasmoid`, then log out and back in (or `systemctl --user restart plasma-plasmashell`) so Plasma loads the new version.
+
+**التحديث:** من نفس نافذة تحميل الويدجتات ← تبويب التحديثات، وبعدين اعمل تسجيل خروج ودخول (أو `systemctl --user restart plasma-plasmashell`).
+
 **التثبيت من سطح المكتب:** كليك يمين ← إضافة ويدجتات ← تحميل ويدجتات جديدة ← ابحث عن WhatsGlass ← تثبيت.
+
+## Glass over other apps
+With the panel's **Adaptive** opacity, Plasma turns every panel popup opaque while a window is maximized. Since 1.1.1 WhatsGlass keeps its popup translucent anyway when Frosted Glass is on. The blur behind it comes from KWin: keep *System Settings → Desktop Effects → Blur* enabled. How see-through WhatsApp's own panels are is set with the 💧 button (content transparency).
 
 ## Build from Source / Package for KDE Store
 ```bash
 ./package.sh
 ```
-This installs `com.github.elblasy33.whatsglass` locally and creates `dist/whatsglass-1.1.0.plasmoid`, ready to upload to **store.kde.org** under *Plasma 6 Applets*.
+This installs `com.github.elblasy33.whatsglass` locally and creates `dist/whatsglass-<version>.plasmoid`, ready to upload to **store.kde.org** under *Plasma 6 Applets*.
 
 ## Note for Hybrid Intel + NVIDIA Wayland Systems
 If you experience GPU texture artifacts in Qt6 WebEngine inside `plasmashell` on Intel Mesa + Wayland, you can add `QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu --disable-gpu-compositing"` to `~/.config/environment.d/qtwebengine.conf` and re-login (or use the included standalone `whatsglass` Layer-Shell companion app in `src/` which applies this automatically).

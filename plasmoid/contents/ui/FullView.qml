@@ -19,8 +19,45 @@ Item {
     readonly property bool isCompactLayout: app.effectiveCompact
     // When Plasma already draws a (blurred) frame — desktop default background or the
     // panel popup — draw only the glass tint inside it, not a second border.
-    readonly property bool hostFramed: (Plasmoid.effectiveBackgroundHints
-                                        & (PlasmaCore.Types.StandardBackground | PlasmaCore.Types.TranslucentBackground)) !== 0
+    readonly property bool inAppletPopup: !!Window.window && Window.window.backgroundHints !== undefined
+    readonly property bool hostFramed: inAppletPopup
+                                       || (Plasmoid.effectiveBackgroundHints
+                                           & (PlasmaCore.Types.StandardBackground | PlasmaCore.Types.TranslucentBackground)) !== 0
+
+    // With the panel's "Adaptive" opacity, Plasma switches panel popups to an opaque
+    // SolidBackground whenever a window is maximized — so the glass vanished as soon
+    // as the popup opened over another app. In glass mode keep the popup translucent;
+    // otherwise follow what Plasma itself would choose.
+    function syncPopupBackground() {
+        const w = full.Window.window
+        if (!full.inAppletPopup) {
+            return  // desktop containment or the floating window: not an applet popup
+        }
+        const prefersOpaque = (Plasmoid.containmentDisplayHints
+                               & PlasmaCore.Types.ContainmentPrefersOpaqueBackground) !== 0
+        const wanted = (!cfg.glassEnabled && prefersOpaque)
+                       ? PlasmaCore.AppletPopup.SolidBackground
+                       : PlasmaCore.AppletPopup.StandardBackground
+        if (w.backgroundHints !== wanted) {
+            w.backgroundHints = wanted
+        }
+    }
+    Window.onWindowChanged: syncPopupBackground()
+    Component.onCompleted: syncPopupBackground()
+    Connections {
+        target: full.Window.window
+        ignoreUnknownSignals: true
+        function onBackgroundHintsChanged() { full.syncPopupBackground() }
+        function onVisibleChanged() { full.syncPopupBackground() }
+    }
+    Connections {
+        target: Plasmoid
+        function onContainmentDisplayHintsChanged() { full.syncPopupBackground() }
+    }
+    Connections {
+        target: cfg
+        function onGlassEnabledChanged() { full.syncPopupBackground() }
+    }
 
     property string toastText: ""
     property bool toastShown: false
@@ -170,7 +207,9 @@ Item {
         radius: full.hostFramed ? Kirigami.Units.cornerRadius : 18
         clip: true
         color: cfg.glassEnabled
-               ? Qt.rgba(0.07, 0.10, 0.20, Math.min(0.86, cfg.glassOpacity * 0.72))
+               // Inside Plasma's own tinted frame a full-strength tint stacks into a
+               // second dark layer, so use half of it there.
+               ? Qt.rgba(0.07, 0.10, 0.20, Math.min(0.86, cfg.glassOpacity * (full.hostFramed ? 0.36 : 0.72)))
                : "#111b21"
         border.width: full.hostFramed ? 0 : 1
         border.color: Qt.rgba(1, 1, 1, cfg.glassEnabled ? 0.18 : 0.10)
